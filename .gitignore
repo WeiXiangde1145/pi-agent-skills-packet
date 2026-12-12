@@ -1,0 +1,15 @@
+# 本机生成的配置，含绝对路径，不进仓库。用 mcp.example.json 作模板。
+mcp.json
+mcp.json.bak
+
+# 依赖与临时产物
+node_modules/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# 探测脚本的临时输出
+probe/*.jsonl
+probe/*.txt
+probe/*.md
