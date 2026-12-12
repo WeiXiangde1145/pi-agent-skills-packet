@@ -4,13 +4,14 @@
 
 Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块；DSH 跑在 [cordis](https://github.com/cordisjs/core) 上，插件是 `dsh.bundle.patch` 注入。两套框架没有交集，插件包互相装不上。**MCP 是两边唯一都讲的语言**，所以走桥。
 
-三块能力，合计 **34 个工具**：
+四块能力，合计 **37 个工具**：
 
 | 能力 | 来源 | 接入方式 | 工具数 |
 |---|---|---|---|
 | **freesearch** | `dsh-free-search` | 官方自带 `bin/mcp.js`，Pi 直连 | 2 |
 | **bilibili** | `dsh-bili-subagent` | 官方自带 Python MCP `bili-duty/mcp_server.py`，Pi 直连 | 30 |
 | **razor（快准狠预设）** | `dsh-preset-razor` | **本仓库 `server.mjs`** 读 persona 块 | 2 |
+| **promptzh（中文思考规则）** | `dsh-prompt-zh` | **本仓库 `server.mjs`** 读规则常量 | 3 |
 
 ---
 
@@ -29,7 +30,15 @@ dsh-free-search/package.json
 
 再给它们包一层转发，只会多一个故障点。
 
-只有 razor 需要写东西：它不是插件，是一份 `cordis.patch.yml` 里的 **agent preset 定义**（persona 的 `prefix` / `suffix` 两个块）。Pi 那边对应的概念是 system prompt / prompt template，所以桥把它抽出来，既能读也能落盘。
+只有 razor 和 promptzh 需要写东西：
+
+**razor** 不是插件，是一份 `cordis.patch.yml` 里的 **agent preset 定义**（persona 的 `prefix` / `suffix` 两个块）。Pi 那边对应的概念是 system prompt / prompt template，所以桥把它抽出来，既能读也能落盘。
+
+**promptzh** 是 `dsh-prompt-zh` 里那套中文规则（语言锁、尾段三节规范、英文洗刷锚点）。这里有个边界要说清楚：
+
+> 那个插件真正干的事，是拦截宿主的 `system-prompt/assemble` 钩子去**改写 DSH 自己的系统提示词**。那是进程内的 Cordis 行为，MCP 协议层做不到 —— MCP 只能给模型递工具，改不了客户端的提示词。
+>
+> 所以桥搬的是**可移植的那部分**：规则文本本身。`promptzh_export` 把它写成 Pi 的 `AGENTS.md`，Pi 每个会话自动读，效果等价。规则常量内置了一份副本（因为 Pi 可能跑在没装该插件的机器上），本机装了插件时优先读插件的，并标出哪些常量和内置副本不一致。
 
 > **关于 purge（已移除）**
 >
@@ -105,7 +114,7 @@ cp ./mcp.json ~/.pi/agent/mcp.json
 pi mcp list
 ```
 
-应该看到三个 server 都连上，工具数为 `2 / 30 / 2`。
+应该看到三个 server 都连上，工具数为 `2 / 30 / 5`。
 
 进 Pi 后用 `/mcp` 看每个 server 的状态、工具清单、exposure，也能单独启停。
 
@@ -126,6 +135,22 @@ pi mcp list
 → `razor_export` → 落到 `~/.pi/agent/AGENTS.md`，Pi 每个会话自动读
 
 想先看看内容，用 `razor_read`（`part` 可选 `both` / `prefix` / `suffix`）。
+
+**dsh-bridge — promptzh**（`exposure: direct`）：
+
+```
+把中文思考规则写进 AGENTS.md
+```
+→ `promptzh_export` → 身份行 + 语言锁 + 尾段三节规范，落到 `~/.pi/agent/AGENTS.md`
+
+只想约束代码任务、别管闲聊：
+
+```
+只导出 coding 那套中文规则
+```
+→ `promptzh_export` 带 `scene: "coding"`
+
+拿不准会写成什么样，先 `promptzh_compose` 预览，满意再落盘。
 
 **bilibili**（`exposure: deferred`，模型先 `tool_search` 再调）：
 
@@ -153,6 +178,14 @@ pi mcp list
 >
 > 首次连接约 **4 秒**（`import bilibili_api` 的代价），Pi 默认 60 s 超时够用，但别把 `timeout` 配到 5 s 以下。
 
+### dsh-bridge — promptzh（3）
+
+| 工具 | 说明 |
+|---|---|
+| `promptzh_read` | 读语言锁 / 尾段三节规范 / 英文洗刷锚点 / 短版提醒 / 身份行 |
+| `promptzh_export` | 按场景组合后写盘。`scene` = `full` / `coding` / `chat` / `minimal`，`out` 默认 `~/.pi/agent/AGENTS.md`，`mode` = `overwrite` / `append` / `prompt` |
+| `promptzh_compose` | 只预览组合结果，不写盘 |
+
 ### dsh-bridge — razor（2）
 
 | 工具 | 说明 |
@@ -176,7 +209,7 @@ node probe/probe.mjs      # 只测 freesearch / bili 两个原生 server
 ```
 dsh-bridge ready | razor=... | freesearch=... | bili=...
 serverInfo: {"name":"dsh-bridge","version":"1.1.0"}
-tools: 2
+tools: 5
 razor_read      → ===== suffix ===== ...
 ```
 

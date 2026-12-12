@@ -1,7 +1,7 @@
 {
   "name": "pi-dsh-bridge",
-  "version": "1.1.0",
-  "description": "Model Context Protocol bridge that gives Pi (earendil-works/pi) the razor preset from DeepSeek Harness, plus one-command wiring for the dsh-free-search and dsh-bili-subagent MCP servers. 34 tools total.",
+  "version": "1.2.0",
+  "description": "Model Context Protocol bridge that gives Pi (earendil-works/pi) the razor preset and the dsh-prompt-zh Chinese-thinking rules from DeepSeek Harness, plus one-command wiring for the dsh-free-search and dsh-bili-subagent MCP servers. 37 tools total.",
   "type": "module",
   "bin": {
     "pi-dsh-bridge": "./server.mjs"
@@ -27,8 +27,10 @@
     "deepseek-harness",
     "dsh",
     "razor",
+    "prompt-zh",
     "bilibili",
-    "agent"
+    "agent",
+    "chinese"
   ],
   "engines": {
     "node": ">=22"

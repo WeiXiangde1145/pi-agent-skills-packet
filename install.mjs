@@ -31,6 +31,7 @@ const found = discoverAll()
 
 const rows = [
   ['razor 预设', found.razorPreset, 'DSH_RAZOR_PRESET'],
+  ['prompt-zh 插件', found.promptZhPlugin, 'DSH_PROMPT_ZH'],
   ['freesearch MCP', found.freeSearchServer, 'DSH_FREESEARCH_MCP'],
   ['bili MCP', found.bili?.script ?? null, 'DSH_BILI_MCP'],
   ['bili Python', found.bili?.python ?? null, 'DSH_BILI_PYTHON'],
@@ -50,6 +51,9 @@ console.log('')
 
 if (!found.razorPreset) {
   console.log('提示：dsh-bridge 本体只依赖 razor 预设，缺了桥会只剩空壳。')
+}
+if (!found.promptZhPlugin) {
+  console.log('提示：没找到 dsh-prompt-zh 插件，中文规则会用仓库内置副本（可能比插件旧）。')
 }
 if (!found.freeSearchServer || !found.bili) {
   console.log('提示：freesearch / bili 缺了不影响 dsh-bridge 本体，只是少那两组工具。')
@@ -84,7 +88,7 @@ servers['dsh-bridge'] = {
   command: 'node',
   args: [path.join(HERE, 'server.mjs')],
   exposure: 'direct',
-  description: 'DSH razor 快准狠预设的读取与导出（2 个工具）',
+  description: 'DSH razor 快准狠预设 + dsh-prompt-zh 中文规则的读取与导出（5 个工具）',
 }
 
 const config = { $schema: 'https://pi.dev/schemas/mcp.schema.json', mcpServers: servers }

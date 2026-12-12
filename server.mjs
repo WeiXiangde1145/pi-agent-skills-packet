@@ -1,6 +1,13 @@
 #!/usr/bin/env node
 /**
- * dsh-bridge —— 把 DSH 侧的 razor 预设能力以 stdio MCP server 的形式暴露出去。
+ * dsh-bridge —— 把 DSH 侧的 razor 预设和 dsh-prompt-zh 中文规则以 stdio MCP server
+ * 的形式暴露出去。
+ *
+ * 为什么只搬「文本资产」：
+ *   razor 是 cordis.patch.yml 里的 persona 块；prompt-zh 是一堆规则常量。
+ *   两者本质都是文本，MCP 能做的是把它们读出来、组合好、交给 Pi。
+ *   至于 prompt-zh 真正干的活——拦截 system-prompt/assemble 改写宿主提示词——
+ *   那是进程内的 Cordis 钩子，MCP 协议层做不到，所以这里只做可移植的那部分。
  *
  * 为什么裸写协议而不用 @modelcontextprotocol/sdk：
  *   零依赖意味着 `node server.mjs` 就能跑，不需要 npm install，也不会因为 SDK
@@ -12,9 +19,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { HOME, findRazorPreset, discoverAll, summarize } from './lib/discover.mjs'
+import { HOME, PROFILES, findRazorPreset, discoverAll, summarize } from './lib/discover.mjs'
+import { loadRules, compose, SCENES } from './lib/promptzh.mjs'
 
-const SERVER_INFO = { name: 'dsh-bridge', version: '1.1.0' }
+const SERVER_INFO = { name: 'dsh-bridge', version: '1.2.0' }
 const PROTOCOL_VERSION = '2024-11-05'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -117,6 +125,99 @@ const TOOLS = [
       } catch (e) {
         return { ok: false, text: `写 ${out} 失败：${e?.message ?? e}` }
       }
+    },
+  },
+
+  // ── promptzh ───────────────────────────────────────────────────────────────
+  {
+    name: 'promptzh_read',
+    description:
+      '读 dsh-prompt-zh 的中文规则原文：语言锁、尾段三节规范、英文洗刷锚点、短版提醒、身份行。' +
+      '本机装了该插件就优先读它的，没装则用内置副本（会标出 source 与 drift）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        part: {
+          type: 'string',
+          enum: ['all', 'thinking', 'section', 'anchor', 'short', 'identity'],
+          description: '取哪一段，默认 all',
+        },
+      },
+      additionalProperties: false,
+    },
+    run: (a) => {
+      const { source, version, rules, drift } = loadRules(HOME, PROFILES)
+      const part = a.part || 'all'
+      const chunks = []
+      const pick = (k) => {
+        if (part !== 'all' && part !== k) return
+        if (k === 'thinking') chunks.push('===== 语言锁（persona-prefix）=====\n' + rules.thinkingLang)
+        if (k === 'section') chunks.push('===== 尾段三节规范 =====\n' + rules.sectionLines.join('\n'))
+        if (k === 'anchor') chunks.push('===== 英文洗刷锚点 =====\n' + rules.washoutAnchor)
+        if (k === 'short') chunks.push('===== 短版提醒 =====\n' + rules.shortRule)
+        if (k === 'identity') chunks.push('===== 身份行 =====\n' + rules.identity)
+      }
+      for (const k of ['thinking', 'section', 'anchor', 'short', 'identity']) pick(k)
+      if (!chunks.length) return { ok: false, text: `未知的 part：${part}（可用 all/thinking/section/anchor/short/identity）` }
+      const head = `来源：${source === 'builtin' ? '内置副本' : source}\n版本：${version}` +
+        (drift.length ? `\n⚠️ 与内置副本有差异的常量：${drift.join(', ')}` : '')
+      return { ok: true, text: head + '\n\n' + chunks.join('\n\n') }
+    },
+  },
+  {
+    name: 'promptzh_export',
+    description:
+      '把中文规则组合成目标 agent 能直接吃的文件。' +
+      'scene=full（身份+语言锁+尾段三节）/ coding（只要精确任务那套）/ chat（只锁语言，不催证伪）/ minimal（一条短规则）。' +
+      'out 默认 ~/.pi/agent/AGENTS.md；mode=overwrite 覆盖 / append 追加 / prompt 只输出不写盘。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        scene: { type: 'string', enum: SCENES, description: '默认 full' },
+        out: str('输出文件路径，默认 ~/.pi/agent/AGENTS.md'),
+        mode: { type: 'string', enum: ['overwrite', 'append', 'prompt'], description: '默认 overwrite' },
+      },
+      additionalProperties: false,
+    },
+    run: (a) => {
+      const { rules, source } = loadRules(HOME, PROFILES)
+      const scene = a.scene || 'full'
+      const body = compose(scene, rules).trim()
+      const mode = a.mode || 'overwrite'
+      if (mode === 'prompt') return { ok: true, text: body }
+      const out = a.out || path.join(HOME, '.pi', 'agent', 'AGENTS.md')
+      try {
+        mkdirSync(path.dirname(out), { recursive: true })
+        if (mode === 'append' && existsSync(out)) {
+          const prev = readFileSync(out, 'utf8')
+          writeFileSync(out, prev.replace(/\s*$/, '') + '\n\n' + body + '\n', 'utf8')
+        } else {
+          writeFileSync(out, body + '\n', 'utf8')
+        }
+        return {
+          ok: true,
+          text: `已写入 ${out}（${mode}，scene=${scene}，${body.length} 字符）\n\n来源：${source === 'builtin' ? '内置副本' : source}`,
+        }
+      } catch (e) {
+        return { ok: false, text: `写 ${out} 失败：${e?.message ?? e}` }
+      }
+    },
+  },
+  {
+    name: 'promptzh_compose',
+    description:
+      '按场景预览组合结果，不写盘。用来在覆盖 AGENTS.md 之前先看看会写成什么样。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        scene: { type: 'string', enum: SCENES, description: '默认 full' },
+      },
+      additionalProperties: false,
+    },
+    run: (a) => {
+      const { rules } = loadRules(HOME, PROFILES)
+      const body = compose(a.scene || 'full', rules)
+      return { ok: true, text: body }
     },
   },
 ]

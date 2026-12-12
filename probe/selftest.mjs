@@ -63,6 +63,7 @@ async function call(name, args = {}) {
 }
 
 await call('razor_read', { part: 'suffix' })
+await call('promptzh_compose', { scene: 'minimal' })
 
 try { child.kill() } catch {}
 process.exit(0)
