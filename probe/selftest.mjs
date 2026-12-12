@@ -62,8 +62,6 @@ async function call(name, args = {}) {
   if (r.error) console.log('[rpc error] ' + JSON.stringify(r.error))
 }
 
-await call('purge_status')
-await call('purge_selfcheck', { json: true })
 await call('razor_read', { part: 'suffix' })
 
 try { child.kill() } catch {}

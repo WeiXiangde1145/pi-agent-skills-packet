@@ -18,10 +18,7 @@
       "command": "node",
       "args": ["<本仓库路径>/server.mjs"],
       "exposure": "direct",
-      "description": "DSH purge 补丁管理与 razor 快准狠预设（17 个工具）",
-      "env": {
-        "DSH_BASE": "<DSH 宿主目录>"
-      }
+      "description": "DSH razor 快准狠预设的读取与导出（2 个工具）"
     }
   }
 }

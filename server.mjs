@@ -1,11 +1,6 @@
 #!/usr/bin/env node
 /**
- * dsh-bridge —— 把 DSH 侧的 purge / razor 能力以 stdio MCP server 的形式暴露出去。
- *
- * 为什么是薄壳而不是重写：
- *   purge 的全部逻辑都在 `dsh-purge-community` 的 CLI 里（锚点、备份、回滚、审计），
- *   重写一遍等于把那份经过大量测试的逻辑复刻一次，纯属自找麻烦。这里只做
- *   「参数翻译 + 执行 + 结果透传」。
+ * dsh-bridge —— 把 DSH 侧的 razor 预设能力以 stdio MCP server 的形式暴露出去。
  *
  * 为什么裸写协议而不用 @modelcontextprotocol/sdk：
  *   零依赖意味着 `node server.mjs` 就能跑，不需要 npm install，也不会因为 SDK
@@ -14,80 +9,13 @@
  * 协议：stdio 上**一行一个 JSON-RPC 消息**，诊断信息一律走 stderr，
  *       标准输出只准出现 JSON。
  */
-import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { HOME, findPurgeCli, findDshBase, findRazorPreset, discoverAll, summarize } from './lib/discover.mjs'
+import { HOME, findRazorPreset, discoverAll, summarize } from './lib/discover.mjs'
 
-const SERVER_INFO = { name: 'dsh-bridge', version: '1.0.0' }
+const SERVER_INFO = { name: 'dsh-bridge', version: '1.1.0' }
 const PROTOCOL_VERSION = '2024-11-05'
-
-// ─────────────────────────────────────────────────────────────────────────────
-// purge CLI 执行
-// ─────────────────────────────────────────────────────────────────────────────
-
-const PURGE_TIMEOUT_MS = 180_000
-
-/**
- * 跑一次 purge CLI，把结果原样交回来。
- * CLI 的 JSON 输出直接透传——不解析再序列化，避免把它的字段名改坏。
- */
-function runPurge(args, { timeoutMs = PURGE_TIMEOUT_MS } = {}) {
-  return new Promise((resolve) => {
-    const cli = findPurgeCli()
-    if (!cli) {
-      resolve({ ok: false, text: '找不到 dsh-purge-community 的 CLI。设置 DSH_PURGE_CLI 指向 bin/community.js。' })
-      return
-    }
-    const base = findDshBase()
-    const env = { ...process.env }
-    if (base) env.DSH_BASE = base
-    env.PYTHONIOENCODING = 'utf-8'
-
-    let child
-    try {
-      child = spawn(process.execPath, [cli, ...args], {
-        env,
-        cwd: HOME,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        windowsHide: true,
-      })
-    } catch (e) {
-      resolve({ ok: false, text: `启动 purge CLI 失败：${e?.message ?? e}` })
-      return
-    }
-
-    let out = ''
-    let err = ''
-    let settled = false
-    const finish = (payload) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      try { child.kill() } catch {}
-      resolve(payload)
-    }
-    const timer = setTimeout(
-      () => finish({ ok: false, text: `purge CLI 超时（${timeoutMs}ms）\n${(out + '\n' + err).slice(-2000)}` }),
-      timeoutMs
-    )
-
-    child.stdout.setEncoding('utf8')
-    child.stdout.on('data', (c) => { out += c })
-    child.stderr.setEncoding('utf8')
-    child.stderr.on('data', (c) => { err += c })
-    child.on('error', (e) => finish({ ok: false, text: `purge CLI 启动失败：${e?.message ?? e}` }))
-    child.on('exit', (code) => {
-      const text = out.trim()
-      if (code === 0) {
-        finish({ ok: true, text: text || '（无输出，命令成功）' })
-      } else {
-        finish({ ok: false, text: (text ? text + '\n' : '') + (err.trim() ? 'stderr:\n' + err.trim() : `退出码 ${code}`) })
-      }
-    })
-  })
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // razor 预设
@@ -135,136 +63,8 @@ function readRazor() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const str = (description) => ({ type: 'string', description })
-const boolEnum = (description) => ({ type: 'string', enum: ['on', 'off'], description })
 
 const TOOLS = [
-  // ── purge ──────────────────────────────────────────────────────────────────
-  {
-    name: 'purge_status',
-    description: '查看 DSH 宿主定位结果与 purge 兼容性判定（host_version、是否可应用补丁、备份列表）。排查"补丁没生效"时先跑这个。',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    run: () => runPurge(['status']),
-  },
-  {
-    name: 'purge_host_status',
-    description: '只读查看 DSH 安装布局与当前入口，不换包、不重启。用于确认 purge 到底认的是哪个宿主。',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    run: () => runPurge(['host-status']),
-  },
-  {
-    name: 'purge_selfcheck',
-    description: '逐层自检（host / runtime / config / layout），返回每层通过数和不适用项。JSON 输出，适合直接判断哪一层不是 ok。',
-    inputSchema: {
-      type: 'object',
-      properties: { json: { type: 'boolean', description: '是否输出 JSON（默认 true）' } },
-      additionalProperties: false,
-    },
-    run: (a) => runPurge(['selfcheck', ...(a.json === false ? [] : ['--json'])]),
-  },
-  {
-    name: 'purge_diagnose',
-    description: '锚点漂移诊断。DSH 升级后补丁打不上时跑它，会给出文件、行号和候选落点。',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    run: () => runPurge(['diagnose']),
-  },
-  {
-    name: 'purge_audit',
-    description: '最近的动作记录（apply / revert / 更新等）。',
-    inputSchema: {
-      type: 'object',
-      properties: { limit: { type: 'number', description: '返回条数，默认 20' } },
-      additionalProperties: false,
-    },
-    run: (a) => runPurge(['audit', '--limit', String(Number(a.limit) || 20)]),
-  },
-  {
-    name: 'purge_boost',
-    description: '尾部强化段开关。打开后会在提示词尾部追加一段强化指令。',
-    inputSchema: { type: 'object', properties: { state: boolEnum('on 或 off') }, required: ['state'], additionalProperties: false },
-    run: (a) => runPurge(['boost', a.state]),
-  },
-  {
-    name: 'purge_rewind',
-    description: '回答被中断时的单次重试开关。',
-    inputSchema: { type: 'object', properties: { state: boolEnum('on 或 off') }, required: ['state'], additionalProperties: false },
-    run: (a) => runPurge(['rewind', a.state]),
-  },
-  {
-    name: 'purge_patches',
-    description: '列出 / 启用 / 禁用单条补丁。不传 ids 就是 list。',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        action: { type: 'string', enum: ['list', 'enable', 'disable'], description: '默认 list' },
-        ids: { type: 'string', description: '逗号分隔的补丁 id，enable/disable 时必填' },
-      },
-      additionalProperties: false,
-    },
-    run: (a) => {
-      if (a.action === 'enable') return runPurge(['patches', 'enable', String(a.ids || '')])
-      if (a.action === 'disable') return runPurge(['patches', 'disable', String(a.ids || '')])
-      return runPurge(['patches', 'list'])
-    },
-  },
-  {
-    name: 'purge_probe',
-    description: '生成运行时探针，验证注入确实送达模型。传 new 生成新的一次。',
-    inputSchema: {
-      type: 'object',
-      properties: { mode: { type: 'string', enum: ['default', 'new'], description: '默认 default' } },
-      additionalProperties: false,
-    },
-    run: (a) => runPurge(a.mode === 'new' ? ['probe', 'new'] : ['probe']),
-  },
-  {
-    name: 'purge_preset',
-    description: '「无限制模式」预设的落盘状态与安装。',
-    inputSchema: {
-      type: 'object',
-      properties: { action: { type: 'string', enum: ['status', 'install'], description: '默认 status' } },
-      additionalProperties: false,
-    },
-    run: (a) => runPurge(a.action === 'install' ? ['preset', 'install'] : ['preset', 'status']),
-  },
-  {
-    name: 'purge_backup',
-    description: '备份管理：无参数=建快照；prune=清理；usage=看占用。',
-    inputSchema: {
-      type: 'object',
-      properties: { action: { type: 'string', enum: ['create', 'prune', 'usage'], description: '默认 create' } },
-      additionalProperties: false,
-    },
-    run: (a) => {
-      if (a.action === 'prune') return runPurge(['backup', 'prune'])
-      if (a.action === 'usage') return runPurge(['backup', 'usage'])
-      return runPurge(['backup'])
-    },
-  },
-  {
-    name: 'purge_rollback',
-    description: '回滚到指定备份。id 从 purge_backup 或 purge_status 的 backups 里拿。',
-    inputSchema: { type: 'object', properties: { id: str('备份 ID') }, required: ['id'], additionalProperties: false },
-    run: (a) => runPurge(['rollback', String(a.id)]),
-  },
-  {
-    name: 'purge_apply',
-    description: '把补丁应用到当前宿主。写入前会自动备份。这是改 DSH 宿主文件的操作。',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    run: () => runPurge(['apply']),
-  },
-  {
-    name: 'purge_revert',
-    description: '撤销已应用的补丁，恢复到原始宿主文件。',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    run: () => runPurge(['revert']),
-  },
-  {
-    name: 'purge_migrate',
-    description: '从指定 tgz 原地迁移/升级 purge 自身。',
-    inputSchema: { type: 'object', properties: { tgz: str('tgz 文件路径') }, required: ['tgz'], additionalProperties: false },
-    run: (a) => runPurge(['migrate', String(a.tgz)]),
-  },
-
   // ── razor ──────────────────────────────────────────────────────────────────
   {
     name: 'razor_read',

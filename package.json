@@ -1,7 +1,7 @@
 {
   "name": "pi-dsh-bridge",
-  "version": "1.0.0",
-  "description": "Model Context Protocol bridge that gives Pi (earendil-works/pi) the purge patch manager and the razor preset from DeepSeek Harness, plus one-command wiring for the dsh-free-search and dsh-bili-subagent MCP servers.",
+  "version": "1.1.0",
+  "description": "Model Context Protocol bridge that gives Pi (earendil-works/pi) the razor preset from DeepSeek Harness, plus one-command wiring for the dsh-free-search and dsh-bili-subagent MCP servers. 34 tools total.",
   "type": "module",
   "bin": {
     "pi-dsh-bridge": "./server.mjs"
@@ -26,7 +26,6 @@
     "pi-coding-agent",
     "deepseek-harness",
     "dsh",
-    "purge",
     "razor",
     "bilibili",
     "agent"

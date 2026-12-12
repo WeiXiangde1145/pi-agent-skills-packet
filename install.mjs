@@ -30,8 +30,6 @@ const found = discoverAll()
 // ─────────────────────────────────────────────────────────────────────────────
 
 const rows = [
-  ['purge CLI', found.purgeCli, 'DSH_PURGE_CLI'],
-  ['DSH 宿主', found.dshBase, 'DSH_BASE'],
   ['razor 预设', found.razorPreset, 'DSH_RAZOR_PRESET'],
   ['freesearch MCP', found.freeSearchServer, 'DSH_FREESEARCH_MCP'],
   ['bili MCP', found.bili?.script ?? null, 'DSH_BILI_MCP'],
@@ -50,8 +48,8 @@ for (const [label, value, envVar] of rows) {
 }
 console.log('')
 
-if (!found.purgeCli || !found.razorPreset) {
-  console.log('提示：dsh-bridge 只依赖 purge CLI 和 razor 预设，这两个缺了桥会只剩空壳。')
+if (!found.razorPreset) {
+  console.log('提示：dsh-bridge 本体只依赖 razor 预设，缺了桥会只剩空壳。')
 }
 if (!found.freeSearchServer || !found.bili) {
   console.log('提示：freesearch / bili 缺了不影响 dsh-bridge 本体，只是少那两组工具。')
@@ -86,8 +84,7 @@ servers['dsh-bridge'] = {
   command: 'node',
   args: [path.join(HERE, 'server.mjs')],
   exposure: 'direct',
-  description: 'DSH purge 补丁管理与 razor 快准狠预设（17 个工具）',
-  ...(found.dshBase ? { env: { DSH_BASE: found.dshBase } } : {}),
+  description: 'DSH razor 快准狠预设的读取与导出（2 个工具）',
 }
 
 const config = { $schema: 'https://pi.dev/schemas/mcp.schema.json', mcpServers: servers }
