@@ -13,3 +13,7 @@ Thumbs.db
 probe/*.jsonl
 probe/*.txt
 probe/*.md
+
+# Python 字节码（login_helper.py 编译产物）
+__pycache__/
+*.pyc

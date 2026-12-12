@@ -12,7 +12,7 @@
  *   node install.mjs --write            写入 ./mcp.json
  *   node install.mjs --write --to-pi    写入 ./mcp.json 并装到 ~/.pi/agent/mcp.json
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -22,6 +22,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const argv = new Set(process.argv.slice(2))
 const WRITE = argv.has('--write')
 const TO_PI = argv.has('--to-pi')
+const TO_EXT = argv.has('--to-extension') || argv.has('--to-ext')
 
 const found = discoverAll()
 
@@ -97,24 +98,61 @@ const text = JSON.stringify(config, null, 2) + '\n'
 console.log(`\n生成的配置（${Object.keys(servers).length} 个 server）：\n`)
 console.log(text)
 
-if (!WRITE) {
+if (!WRITE && !TO_EXT) {
   console.log('加 --write 写入 ./mcp.json，再加 --to-pi 同时装到 ~/.pi/agent/mcp.json')
-  process.exit(missing > 0 ? 0 : 0)
+  console.log('加 --to-extension 安装 /bilibili 扩展（扫码登录）到 ~/.pi/agent/extensions/')
+  process.exit(0)
 }
 
-const out = path.join(HERE, 'mcp.json')
-writeFileSync(out, text, 'utf8')
-console.log(`已写入 ${out}`)
+// ─────────────────────────────────────────────────────────────────────────────
+// mcp.json
+// ─────────────────────────────────────────────────────────────────────────────
 
-if (TO_PI) {
-  const target = path.join(HOME, '.pi', 'agent', 'mcp.json')
-  mkdirSync(path.dirname(target), { recursive: true })
-  if (existsSync(target)) {
-    const backup = target + '.bak'
-    writeFileSync(backup, readFileSync(target))
-    console.log(`已有配置备份到 ${backup}`)
+if (WRITE) {
+  const out = path.join(HERE, 'mcp.json')
+  writeFileSync(out, text, 'utf8')
+  console.log(`已写入 ${out}`)
+
+  if (TO_PI) {
+    const target = path.join(HOME, '.pi', 'agent', 'mcp.json')
+    mkdirSync(path.dirname(target), { recursive: true })
+    if (existsSync(target)) {
+      const backup = target + '.bak'
+      writeFileSync(backup, readFileSync(target))
+      console.log(`已有配置备份到 ${backup}`)
+    }
+    writeFileSync(target, text, 'utf8')
+    console.log(`已装到 ${target}`)
+    console.log('\n接着跑：pi mcp list')
   }
-  writeFileSync(target, text, 'utf8')
-  console.log(`已装到 ${target}`)
-  console.log('\n接着跑：pi mcp list')
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Pi 扩展：/bilibili
+// ─────────────────────────────────────────────────────────────────────────────
+
+if (TO_EXT) {
+  const srcDir = path.join(HERE, 'extension')
+  const srcTs = path.join(srcDir, 'bilibili.ts')
+  const srcPy = path.join(srcDir, 'login_helper.py')
+
+  if (!existsSync(srcTs) || !existsSync(srcPy)) {
+    console.log(`\n✗ 找不到扩展源文件：\n  ${srcTs}\n  ${srcPy}`)
+  } else {
+    // Pi 的扩展发现规则：一层目录下的 index.ts、或散放的 *.ts。
+    // 这里用目录形式，因为 login_helper.py 要跟扩展待在一起。
+    const destDir = path.join(HOME, '.pi', 'agent', 'extensions', 'pi-bili')
+    mkdirSync(destDir, { recursive: true })
+    copyFileSync(srcTs, path.join(destDir, 'index.ts'))
+    copyFileSync(srcPy, path.join(destDir, 'login_helper.py'))
+    console.log(`\n已安装 Pi 扩展到 ${destDir}`)
+    console.log('  index.ts          /bilibili qr | tr | status')
+    console.log('  login_helper.py   扫码登录的 Python 帮手')
+
+    if (!found.bili?.python) {
+      console.log('\n⚠️ 没探测到 bili 的 Python 环境，登录会失败。')
+      console.log('   装好 dsh-bili-subagent 后重跑本脚本，或设 PI_BILI_PYTHON 指过去。')
+    }
+    console.log('\n在 Pi 里跑 /reload，然后输入 /bilibili qr 试试。')
+  }
 }

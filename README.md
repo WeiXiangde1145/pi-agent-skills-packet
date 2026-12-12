@@ -13,6 +13,8 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 | **razor（快准狠预设）** | `dsh-preset-razor` | **本仓库 `server.mjs`** 读 persona 块 | 2 |
 | **promptzh（中文思考规则）** | `dsh-prompt-zh` | **本仓库 `server.mjs`** 读规则常量 | 3 |
 
+除了这 37 个 MCP 工具，仓库里还有一个 **Pi 扩展**（`/bilibili` 扫码登录），它不走 MCP —— 原因见 [MCP 和扩展，各管什么](#mcp-和扩展各管什么)。
+
 ---
 
 ## 为什么只写一小段
@@ -108,6 +110,16 @@ node install.mjs --write --to-pi
 cp ./mcp.json ~/.pi/agent/mcp.json
 ```
 
+### 第 3.5 步：装 Pi 扩展（可选）
+
+只有想要 `/bilibili` 扫码登录才需要：
+
+```bash
+node install.mjs --to-extension
+```
+
+装到 `~/.pi/agent/extensions/pi-bili/`，Pi 里 `/reload` 生效。详见下面的 [Pi 扩展](#pi-扩展bilibili-扫码登录)。
+
 ### 第 4 步：验证
 
 ```bash
@@ -194,6 +206,88 @@ pi mcp list
 | `razor_export` | 写成目标 agent 能吃的文件。`out` 默认 `~/.pi/agent/AGENTS.md`，`mode` = `overwrite` / `append` / `prompt` |
 
 ---
+
+## Pi 扩展：/bilibili 扫码登录
+
+MCP 工具是给模型用的，用户没法直接敲。B 站登录这种**一次性配置动作**，让模型代劳很别扭：要先说话请它去调工具，还得看它转述结果。所以登录单独做成扩展命令。
+
+### 装
+
+```bash
+node install.mjs --to-extension
+```
+
+会装到 `~/.pi/agent/extensions/pi-bili/`：
+
+```
+index.ts          /bilibili qr | tr | status
+login_helper.py   扫码登录的 Python 帮手
+```
+
+然后 Pi 里跑 `/reload`。
+
+### 用
+
+| 命令 | 做什么 |
+|---|---|
+| `/bilibili qr` | 弹窗出二维码，手机扫码确认，成功后窗口自己关 |
+| `/bilibili tr` | 退出登录（删本地凭证，会二次确认） |
+| `/bilibili status` | 看当前登录的是谁 |
+
+已经登录过再敲 `qr`，会直接告诉你「已经登录了，不用重复扫码」。
+
+### 为什么要拉一个 Python 子进程
+
+`bilibili_api` 的 `QrCodeLogin` 是**有状态的 Python 对象**：二维码和轮询必须在同一个进程里活着。TypeScript 这边拿不住它，所以扩展 spawn `login_helper.py`，用 stdout 一行一个 JSON 对话：
+
+```
+{"event":"qr","compact":"█▀▀▀…","url":"…","file":"…"}
+{"event":"scanned"}         用户扫了，等他点确认
+{"event":"done","username":"…","uid":…}
+```
+
+`compact` 是压过半高的纯文本二维码（51 列 × 26 行）。**原始版本带 ANSI 底色、100 列宽**，直接塞进自定义组件会让宽度算错、80 列终端一折行就散架，所以转成 `█ ▀ ▄` 加空格，宽度砍到模块数。
+
+凭证写到 `~/.dsh/bili-duty/bili_credential.json`，和 `dsh-bili-subagent` 是**同一份** —— 在 Pi 里登录一次，DSH 那边也生效。
+
+### 踩过的坑
+
+**`exit` 事件不等于输出读完了。** 子进程在「已有凭证」时会吐一条 `already_logged_in` 就秒退，用 `child.on('exit')` 判定会读漏那条记录，表现为「明明登录了却提示失败」。必须用 `child.on('close')`，它等 stdio 流真正关闭。
+
+## MCP 和扩展，各管什么
+
+两者不是竞争关系，是**不同的插入点**：MCP 插在「模型能做什么」，扩展插在「用户和界面能做什么」。
+
+| | MCP server | Pi 扩展 |
+|---|---|---|
+| **谁触发** | 模型自己决定 | 用户敲命令 / 按键，或宿主事件 |
+| **跨客户端** | ✅ 任何 MCP 客户端都能用（Pi、Claude Desktop、Cursor…） | ❌ 只对 Pi 有效 |
+| **改界面** | ❌ 只能返回文本/图片给模型 | ✅ 能弹窗、画组件、改状态栏、接管按键 |
+| **消耗 token** | 每个工具名、每次调用都进上下文 | 0（不经过模型） |
+| **语言** | 任意（Python / Node / Go / Rust…） | TypeScript |
+| **进程隔离** | ✅ 独立进程，崩了不影响客户端 | ❌ 跑在宿主进程里，崩了会连累 Pi |
+| **权限** | 只有协议允许的那点 | 完整系统权限（能改文件、跑命令） |
+| **依赖稳定性** | 协议是公开标准，基本不改 | 深度依赖宿主内部 API，升级易碎 |
+| **适合的事** | 能力型：搜索、采集、分析、调外部服务 | 基础设施型：登录、配置、状态、危险操作的确认 |
+
+### 组合起来的好处
+
+**一句话：该确定的别交给模型，该灵活的别写死。**
+
+- **省 token、省时间**。`/bilibili qr` 直接执行，0 token、0 延迟。同样的事走 MCP 得多一轮对话，还占着上下文。
+- **用户有确定性**。「我敲了就一定会发生」比「我请求模型去做」可靠得多。配置类操作尤其如此。
+- **UI 能表达信息**。二维码、进度、弹窗，MCP 递不出来 —— 它只能给模型一段文本。
+- **模型专注它擅长的**。搜什么、看哪条、值不值得 —— 这些判断题交给模型；「怎么登录」这种确定题交给扩展。
+
+这个仓库就是这么分的：
+
+| 事情 | 走哪 | 为什么 |
+|---|---|---|
+| B 站登录 / 退出 | **扩展** | 一次性配置动作，用户要确定性，还要扫码 UI |
+| 刷视频、搜内容、发评论 | **MCP** | 判断型任务，得模型自己决定搜什么、挑哪条 |
+| razor / promptzh 规则 | **MCP** | 不需要交互，只要把文本资产读出来落盘 |
+
+> **MCP 也不是完全碰不了 UI**：协议有 `elicitation`（向客户端请求用户输入）和 MCP Apps（server 提供交互式界面）。但都要求客户端支持，且解决的是「工具执行中途需要问用户」，不是「用户主动发起一个操作」。B 站登录属于后者。
 
 ## 自测
 
