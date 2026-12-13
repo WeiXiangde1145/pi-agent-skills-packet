@@ -1,4 +1,4 @@
-# pi-view
+# pi-ui
 
 给 [Pi](https://github.com/earendil-works/pi) 的终端客户端。**不是 MCP 服务**——MCP 是给模型递工具的，管不到 Pi 的界面怎么画。要看到思考、工具、状态，只能接管它的输出流。
 
@@ -22,7 +22,7 @@ Enter 发送  Ctrl+C 中断  Esc 中断+清队列  Ctrl+T 折叠思考  Ctrl+Q �
 
 Pi 自己的 TUI 不告诉你四件事：
 
-| 你看不到 | pi-view 给你 |
+| 你看不到 | pi-ui 给你 |
 |---|---|
 | 它在不在想 | 状态行 `思考中 12.4s`，带实时计时 |
 | 想的是什么 | 思考块，流式展开；**想完自动折叠**成 `> 思考 8.2s` |
@@ -38,13 +38,13 @@ Pi 自己的 TUI 不告诉你四件事：
 把整个目录拷到电脑上，直接跑：
 
 ```bash
-node pi-view.mjs
+node pi-ui.mjs
 ```
 
 Windows 上如果报「找不到 pi.cmd」，用：
 
 ```bash
-node pi-view.mjs --cmd pi.cmd
+node pi-ui.mjs --cmd pi.cmd
 ```
 
 或者设个环境变量一劳永逸：
@@ -56,10 +56,10 @@ setx PI_CMD pi.cmd
 ## 用法
 
 ```bash
-node pi-view.mjs                   # 在默认目录起 pi --mode rpc
-node pi-view.mjs --cwd D:\proj     # 指定工作目录
-node pi-view.mjs --cmd pi.cmd      # 指定可执行文件
-node pi-view.mjs --mock            # 不连真 Pi，用假事件流看界面长什么样
+node pi-ui.mjs                   # 在默认目录起 pi --mode rpc
+node pi-ui.mjs --cwd D:\proj     # 指定工作目录
+node pi-ui.mjs --cmd pi.cmd      # 指定可执行文件
+node pi-ui.mjs --mock            # 不连真 Pi，用假事件流看界面长什么样
 ```
 
 `--mock` 用来先熟悉界面，或者排查「是界面问题还是 Pi 问题」。
@@ -95,7 +95,7 @@ node pi-view.mjs --mock            # 不连真 Pi，用假事件流看界面长�
 ## 目录
 
 ```
-pi-view.mjs          主程序：键盘、主循环、把三块接起来
+pi-ui.mjs          主程序：键盘、主循环、把三块接起来
 lib/rpc.mjs          Pi 子进程 + JSONL 解析 + 命令/响应关联
 lib/state.mjs        事件流 → 界面状态（块列表、折叠、耗时、用量）
 lib/layout.mjs       界面状态 → 整屏该显示的行

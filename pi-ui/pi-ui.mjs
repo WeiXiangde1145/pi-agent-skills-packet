@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * pi-view —— 给 Pi 的 RPC 模式套一个看得懂的界面。
+ * pi-ui —— 给 Pi 的 RPC 模式套一个看得懂的界面。
  *
  * Pi 自己的 TUI 不告诉你它在想什么、在跑哪个工具、为什么停了。
  * 这个客户端起一个 `pi --mode rpc` 子进程，读它的事件流，画成：
@@ -10,10 +10,10 @@
  *   输入行 + 快捷键提示
  *
  * 用法：
- *   node pi-view.mjs                 # 起 pi --mode rpc
- *   node pi-view.mjs --cwd D:\proj   # 指定工作目录
- *   node pi-view.mjs --cmd pi.cmd    # 指定可执行文件（Windows 常见）
- *   node pi-view.mjs --mock          # 不连真 Pi，用假事件流自测界面
+ *   node pi-ui.mjs                 # 起 pi --mode rpc
+ *   node pi-ui.mjs --cwd D:\proj   # 指定工作目录
+ *   node pi-ui.mjs --cmd pi.cmd    # 指定可执行文件（Windows 常见）
+ *   node pi-ui.mjs --mock          # 不连真 Pi，用假事件流自测界面
  */
 import { PiRpc } from './lib/rpc.mjs'
 import { ViewState } from './lib/state.mjs'
@@ -29,7 +29,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--cmd') opt.cmd = argv[++i]
   else if (a === '--mock') opt.mock = true
   else if (a === '--help' || a === '-h') {
-    console.log(`pi-view —— Pi 的可视化终端客户端
+    console.log(`pi-ui —— Pi 的可视化终端客户端
 
   --cwd <dir>    工作目录（透传给 pi）
   --cmd <exe>    pi 可执行文件，默认 pi；Windows 上常需 pi.cmd
@@ -230,7 +230,7 @@ async function boot() {
   process.on('SIGTERM', () => quit(0))
   process.on('uncaughtException', (e) => {
     try { screen.stop() } catch {}
-    console.error('pi-view 崩溃：', e)
+    console.error('pi-ui 崩溃：', e)
     process.exit(1)
   })
 

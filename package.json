@@ -1,7 +1,7 @@
 {
   "name": "pi-dsh-bridge",
-  "version": "1.4.0",
-  "description": "Model Context Protocol bridge that gives Pi (earendil-works/pi) the razor preset and the dsh-prompt-zh Chinese-thinking rules from DeepSeek Harness, plus one-command wiring for the dsh-free-search and dsh-bili-subagent MCP servers, a Bilibili QR-login extension, and pi-view -- a client that shows Pi thinking, tool calls and stop reasons.",
+  "version": "1.5.0",
+  "description": "Model Context Protocol bridge that gives Pi (earendil-works/pi) the razor preset and the dsh-prompt-zh Chinese-thinking rules from DeepSeek Harness, plus one-command wiring for the dsh-free-search and dsh-bili-subagent MCP servers, a Bilibili QR-login extension, and pi-ui -- a drop-in client that shows what Pi is thinking and which tools it runs.",
   "type": "module",
   "bin": {
     "pi-dsh-bridge": "./server.mjs"
@@ -14,8 +14,7 @@
     "lib/",
     "extension/",
     "scripts/",
-    "pi-view/",
-    "pi-view.bat",
+    "pi-ui/",
     "mcp.example.json",
     "README.md",
     "LICENSE"

@@ -231,41 +231,52 @@ if exist "%REPO%\extension\bilibili.ts" (
     echo         跳过（仓库里没有 extension\bilibili.ts）
 )
 
-REM ─── 7. 装 pi-view（看得见思考和工具的界面）─────────────────────────────
+REM ─── 7. 装 pi-ui（看得见思考和工具的界面）─────────────────────────────
 echo.
-echo   [7/7] 安装 pi-view 界面
+echo   [7/7] 安装 pi-ui 界面
 
-if exist "%REPO%\pi-view\pi-view.mjs" (
-    set "PVDEST=%USERPROFILE%\.pi\agent\pi-view"
+REM 清理上一版留下的 pi-view（曾经叫这个名字）
+set "NPM_PREFIX_OLD="
+for /f "delims=" %%p in ('npm prefix -g 2^>nul') do set "NPM_PREFIX_OLD=%%p"
+if defined NPM_PREFIX_OLD (
+    if exist "!NPM_PREFIX_OLD!\pi-view.cmd" del /q "!NPM_PREFIX_OLD!\pi-view.cmd" >nul 2>nul
+    if exist "!NPM_PREFIX_OLD!\pi-view.bat" del /q "!NPM_PREFIX_OLD!\pi-view.bat" >nul 2>nul
+)
+if exist "%USERPROFILE%\.pi\agent\pi-view" (
+    rmdir /S /Q "%USERPROFILE%\.pi\agent\pi-view" >nul 2>nul
+)
+
+if exist "%REPO%\pi-ui\pi-ui.mjs" (
+    set "PVDEST=%USERPROFILE%\.pi\agent\pi-ui"
     if not exist "!PVDEST!" mkdir "!PVDEST!"
 
-    xcopy /E /I /Y /Q "%REPO%\pi-view" "!PVDEST!" >nul 2>nul
+    xcopy /E /I /Y /Q "%REPO%\pi-ui" "!PVDEST!" >nul 2>nul
     if errorlevel 1 (
-        echo         [!] 复制 pi-view 失败
+        echo         [!] 复制 pi-ui 失败
     ) else (
-        echo         pi-view 已装到 !PVDEST!
+        echo         pi-ui 已装到 !PVDEST!
 
-        REM 把启动器放进 npm 全局 bin，这样任何目录敲 pi-view 都能用
+        REM 把启动器放进 npm 全局 bin，这样任何目录敲 pi-ui 都能用
         set "NPM_PREFIX="
         for /f "delims=" %%p in ('npm prefix -g 2^>nul') do set "NPM_PREFIX=%%p"
         if defined NPM_PREFIX (
             if exist "!NPM_PREFIX!\" (
-                > "!NPM_PREFIX!\pi-view.bat" echo @echo off
-                >> "!NPM_PREFIX!\pi-view.bat" echo chcp 65001 ^>nul 2^>nul
-                >> "!NPM_PREFIX!\pi-view.bat" echo node "!PVDEST!\pi-view.mjs" %%*
-                echo         launcher: !NPM_PREFIX!\pi-view.bat
-                echo         现在任意目录敲  pi-view  就能用新界面
+                > "!NPM_PREFIX!\pi-ui.cmd" echo @echo off
+                >> "!NPM_PREFIX!\pi-ui.cmd" echo chcp 65001 ^>nul 2^>nul
+                >> "!NPM_PREFIX!\pi-ui.cmd" echo node "!PVDEST!\pi-ui.mjs" %%*
+                echo         launcher: !NPM_PREFIX!\pi-ui.cmd
+                echo         现在任意目录敲  pi-ui  就能用新界面
             ) else (
                 echo         [!] 没找到 npm 全局目录，手动跑：
-                echo             node "!PVDEST!\pi-view.mjs"
+                echo             node "!PVDEST!\pi-ui.mjs"
             )
         ) else (
             echo         [!] npm 不在 PATH，没装 launcher。手动跑：
-            echo             node "!PVDEST!\pi-view.mjs"
+            echo             node "!PVDEST!\pi-ui.mjs"
         )
     )
 ) else (
-    echo         跳过（仓库里没有 pi-view\pi-view.mjs）
+    echo         跳过（仓库里没有 pi-ui\pi-ui.mjs）
 )
 
 REM ─── 完成 ──────────────────────────────────────────────────────────────────
@@ -274,17 +285,17 @@ echo  ============================================================
 echo    装完了
 echo  ============================================================
 echo.
-echo    ★ pi-view 和新界面 ★
+echo    ★ pi-ui 和新界面 ★
 echo.
 echo      敲 pi       = Pi 自己的老界面（还是看不清它在干什么）
-echo      敲 pi-view   = 新界面（思考过程、工具调用、停止原因都看得见）
+echo      敲 pi-ui   = 新界面（思考过程、工具调用、停止原因都看得见）
 echo.
 echo      想让 pi 直接变成新界面，在 PowerShell 里执行一次：
-echo        Add-Content $PROFILE 'function pi { ^& pi-view @args }'
+echo        Add-Content $PROFILE 'function pi { ^& pi-ui @args }'
 echo      然后重开窗口。想退回就删掉那行。
 echo.
 echo    接下来：
-echo      1. 重新打开终端，输入 pi-view   （不是 pi）
+echo      1. 重新打开终端，输入 pi-ui   （不是 pi）
 echo      2. 在界面里输入  /mcp        （看三个 server 连上没有）
 echo      3. 输入          /bilibili qr （扫码登录 B 站）
 echo.

@@ -1,7 +1,7 @@
 /**
  * lib/layout.mjs —— 把状态变成「整屏该显示哪些行」。
  *
- * 从 pi-view.mjs 里抽出来的，为的是能离线测试：给一份状态，拿一份帧，
+ * 从 pi-ui.mjs 里抽出来的，为的是能离线测试：给一份状态，拿一份帧，
  * 不用开终端。渲染器只管怎么画，这里只管画什么。
  */
 import { C, clip, wrap, strWidth, paint } from './render.mjs'

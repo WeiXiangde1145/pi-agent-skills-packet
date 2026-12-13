@@ -15,7 +15,7 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 
 除了这 37 个 MCP 工具，仓库里还有两样不走 MCP 的东西：
 
-- **`pi-view`** —— 一个替代客户端，让你看得见 Pi 在想什么、调什么工具（[下面](#pi-view看得清它在干什么)）
+- **`pi-ui`** —— 一个替代客户端，命令叫 `pi-ui`，用法和 `pi` 一样，让你看得见它在想什么、调什么工具（[下面](#pi-ui看得清它在干什么)）
 - **`/bilibili` 扩展** —— 扫码登录用，原因见 [MCP 和扩展，各管什么](#mcp-和扩展各管什么)
 
 ---
@@ -311,35 +311,34 @@ login_helper.py   扫码登录的 Python 帮手
 
 **`exit` 事件不等于输出读完了。** 子进程在「已有凭证」时会吐一条 `already_logged_in` 就秒退，用 `child.on('exit')` 判定会读漏那条记录，表现为「明明登录了却提示失败」。必须用 `child.on('close')`，它等 stdio 流真正关闭。
 
-## pi-view：看得清它在干什么
+## pi-ui：看得清它在干什么
 
-Pi 自己的 TUI 不告诉你四件事：它在不在想、想的是什么、在跑哪个工具、什么时候被停了。`pi-view` 补的就是这个。
+Pi 自己的 TUI 不告诉你四件事：它在不在想、想的是什么、在跑哪个工具、什么时候被停了。`pi-ui` 补的就是这个。
 
-**⚠️ 关键：它是替代客户端，不是给 Pi 打的补丁。**
+**用法和 `pi` 完全一样**：
 
 ```
-pi           → Pi 自己的老界面（装了这个仓库也不会变）
-pi-view      → 新界面（思考过程、工具调用、停止原因都有）
+pi            → Pi 原生界面
+pi-ui         → 同一个 Pi，换成看得清的界面
+pi-ui --model xxx   参数照样透传
 ```
 
-同一个 `pi` 进程、同一份会话、同一套工具，只是**外面套了个画得清楚的壳**。原理是起 `pi --mode rpc` 子进程，读它的事件流（`thinking_delta`、`tool_execution_start`、`agent_settled`…）自己渲染。
+在哪个目录敲，就在哪个目录跑 —— 跟 `pi` 一样，`cwd` 直接继承，不改你的工作目录。
+
+> **它不是给 Pi 打的补丁。** 原理是起 `pi --mode rpc` 子进程、读它的事件流自己渲染。所以敲 `pi` 永远不会变成新界面，得敲 `pi-ui`。
 
 ### 装
 
-`install.bat` 的第 7 步会做，不用管。手动装的话：
+`install.bat` 的第 7 步会做。它把程序放到 `~/.pi/agent/pi-ui/`，再往 npm 全局 bin 里放一个 `pi-ui.cmd`，于是任何目录都能直接敲 `pi-ui`。
+
+手动装：
 
 ```powershell
-# 拷到 Pi 的配置目录
-xcopy /E /I /Y pi-view "%USERPROFILE%\.pi\agent\pi-view"
+xcopy /E /I /Y pi-ui "%USERPROFILE%\.pi\agent\pi-ui"
+# 然后在 npm 全局 bin（npm prefix -g）里建个 pi-ui.cmd：
+#   @echo off
+#   node "%USERPROFILE%\.pi\agent\pi-ui\pi-ui.mjs" %*
 ```
-
-再让 `pi-view` 这个命令能用 —— 在 PowerShell 里执行一次：
-
-```powershell
-Add-Content $PROFILE 'function pi { & node "$env:USERPROFILE\.pi\agent\pi-view\pi-view.mjs" @args }'
-```
-
-**想退回**：把那行删掉，或者直接敲 `pi.cmd` 走原生界面。
 
 ### 长这样
 
@@ -357,15 +356,24 @@ Add-Content $PROFILE 'function pi { & node "$env:USERPROFILE\.pi\agent\pi-view\p
 Enter 发送  Ctrl+C 中断  Esc 中断+清队列  Ctrl+T 折叠思考  Ctrl+Q 退出
 ```
 
-### 自己验证
+### 快捷键
 
-没装 Pi 也能先看界面长什么样：
+| 键 | 作用 |
+|---|---|
+| `Enter` | 发送（正在跑时按 steer 插队） |
+| `Ctrl+C` | 正在跑 → 中断；空闲 → 退出 |
+| `Esc` | 清空排队再中断 |
+| `Ctrl+T` | 展开 / 收起全部思考块 |
+| `↑` `↓` `PgUp` `PgDn` | 滚动 |
+| `Ctrl+U` / `Ctrl+L` / `Ctrl+Q` | 清空输入 / 重绘 / 退出 |
 
-```powershell
-node pi-view\pi-view.mjs --mock
+### 不用真 Pi 也能先看
+
+```
+pi-ui --mock
 ```
 
-它用内置的假事件流跑一遍，不连真 Pi。
+内置假事件流跑一遍，确认界面是你要的样子再上真机。
 
 ## MCP 和扩展，各管什么
 
