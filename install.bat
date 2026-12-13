@@ -108,7 +108,10 @@ REM ─── 3. 关掉 Pi ─────────────────�
 echo   [3/6] 关闭 Pi 进程（它跑着会覆盖配置文件）
 echo         注意：未保存的对话会丢，这是正常现象
 
-taskkill /PID !PI_PID! /F >nul 2>nul
+REM 必须带 /T：Pi 会把 MCP server 作为子进程拉起来（node server.mjs、
+REM python mcp_server.py）。Windows 上父进程被强杀，子进程不会自己退，
+REM 会变成孤儿进程继续占着凭证文件和端口。加 /T 连整棵树一起收。
+taskkill /PID !PI_PID! /T /F >nul 2>nul
 if errorlevel 1 (
     echo.
     echo         [!] 关闭失败，可能权限不够，或者它已经自己退了。
@@ -120,7 +123,7 @@ if errorlevel 1 (
 
 REM 给它一点时间释放文件句柄
 timeout /t 2 /nobreak >nul
-echo         已关闭                                OK
+echo         已关闭（含它拉起的 MCP 子进程）        OK
 echo.
 
 REM ─── 4. 探测环境 ───────────────────────────────────────────────────────────

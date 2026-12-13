@@ -152,6 +152,18 @@ cp ./mcp.json ~/.pi/agent/mcp.json
 
 想要彻底干净的重装，先把 `~/.pi/agent/mcp.json` 删掉再跑。
 
+### 你配的别的 MCP server 会怎样
+
+分配置和进程两块看，都不会被搞坏：
+
+**配置**：原样保留。合并时只覆盖同名的 `freesearch` / `bili` / `dsh-bridge`，`sentry`、`jira`、`figma` 这些一个字节都不动。
+
+**进程**：会被一起收掉，但这是必须的。Pi 把 MCP server 作为**子进程**拉起来（`node server.mjs`、`python mcp_server.py`…），重启 Pi 时这些子进程要跟着退。
+
+> ⚠️ 这里有个 Windows 特有的坑：`taskkill /F` 只杀指定的那个进程，**子进程不会跟着死**，会变成孤儿继续占着凭证文件和端口。所以脚本用的是 `taskkill /T /F` —— `/T` 才是「连整棵进程树一起收」。
+
+**唯一会被动的**：名字如果和我们重了。比如你自己也配了个叫 `bili` 的 server，会被本仓库的版本覆盖（旧配置在 `.bak` 里）。改个名就行，比如叫 `my-bili`。
+
 ### 第 3.5 步：装 Pi 扩展（可选）
 
 只有想要 `/bilibili` 扫码登录才需要：
