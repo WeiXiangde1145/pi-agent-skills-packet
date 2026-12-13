@@ -137,6 +137,21 @@ node install.mjs --write --to-pi
 cp ./mcp.json ~/.pi/agent/mcp.json
 ```
 
+### 重复安装会怎样
+
+装过旧版再装新版，不会把环境搞乱：
+
+| 目标 | 行为 |
+|---|---|
+| `~/.pi/agent/mcp.json` | **合并**，不是覆盖。你配的别的 server（sentry / jira / figma…）全部保留；只有同名的（`freesearch` / `bili` / `dsh-bridge`）被更新。旧文件先备份成 `.bak` |
+| `~/.pi/agent/extensions/pi-bili/` | 覆盖 `index.ts` 和 `login_helper.py`，旧版先备份成 `*.bak`（你要是改过旧版，能从这里捞回来） |
+| `~/.dsh/bili-duty/.venv` | **不动**。已经存在就跳过，不会重装依赖 |
+| 仓库目录里的 `mcp.json` | 直接覆盖，那是本地产物，无所谓 |
+
+有个细节值得知道：**探测不到的东西不会被"覆盖成空"**。比如你机器上没装 `dsh-free-search`，那 `freesearch` 这个 server 就不会出现在新配置里 —— 但你原来手动配的那个 `freesearch` 会被当成"别人的"保留下来，不会被我这次安装删掉。
+
+想要彻底干净的重装，先把 `~/.pi/agent/mcp.json` 删掉再跑。
+
 ### 第 3.5 步：装 Pi 扩展（可选）
 
 只有想要 `/bilibili` 扫码登录才需要：

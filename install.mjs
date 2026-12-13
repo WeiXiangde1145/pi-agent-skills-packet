@@ -116,13 +116,47 @@ if (WRITE) {
   if (TO_PI) {
     const target = path.join(HOME, '.pi', 'agent', 'mcp.json')
     mkdirSync(path.dirname(target), { recursive: true })
+
+    // 已有配置：先备份，再合并。
+    // 绝不能整体覆盖 —— 用户可能还配了 sentry / jira / figma 这些别的 server，
+    // 覆盖掉的话它们就凭空消失了（虽然 .bak 里还在，但没人会想到去翻）。
+    let previous = null
     if (existsSync(target)) {
       const backup = target + '.bak'
       writeFileSync(backup, readFileSync(target))
       console.log(`已有配置备份到 ${backup}`)
+      try {
+        previous = JSON.parse(readFileSync(target, 'utf8'))
+      } catch {
+        console.log('  ⚠️ 原配置不是合法 JSON，将整体重写（原文已在 .bak）')
+        previous = null
+      }
     }
-    writeFileSync(target, text, 'utf8')
-    console.log(`已装到 ${target}`)
+
+    const existingServers =
+      previous && typeof previous === 'object' && previous.mcpServers && typeof previous.mcpServers === 'object'
+        ? previous.mcpServers
+        : null
+
+    if (existingServers) {
+      const ours = new Set(Object.keys(config.mcpServers))
+      const kept = Object.keys(existingServers).filter((k) => !ours.has(k))
+      const replaced = Object.keys(existingServers).filter((k) => ours.has(k))
+
+      const merged = {
+        ...previous,
+        $schema: previous.$schema || config.$schema,
+        mcpServers: { ...existingServers, ...config.mcpServers },
+      }
+      writeFileSync(target, JSON.stringify(merged, null, 2) + '\n', 'utf8')
+      console.log(`已合并装到 ${target}`)
+      if (kept.length) console.log(`  保留原有 server：${kept.join(', ')}`)
+      if (replaced.length) console.log(`  更新/覆盖同名：${replaced.join(', ')}`)
+      else console.log('  新增：' + Object.keys(config.mcpServers).join(', '))
+    } else {
+      writeFileSync(target, text, 'utf8')
+      console.log(`已装到 ${target}`)
+    }
     console.log('\n接着跑：pi mcp list')
   }
 }
@@ -143,9 +177,22 @@ if (TO_EXT) {
     // 这里用目录形式，因为 login_helper.py 要跟扩展待在一起。
     const destDir = path.join(HOME, '.pi', 'agent', 'extensions', 'pi-bili')
     mkdirSync(destDir, { recursive: true })
-    copyFileSync(srcTs, path.join(destDir, 'index.ts'))
-    copyFileSync(srcPy, path.join(destDir, 'login_helper.py'))
-    console.log(`\n已安装 Pi 扩展到 ${destDir}`)
+
+    // 覆盖前留一手：万一用户在旧版上改过东西。
+    const destTs = path.join(destDir, 'index.ts')
+    const destPy = path.join(destDir, 'login_helper.py')
+    let upgraded = false
+    for (const f of [destTs, destPy]) {
+      if (existsSync(f)) {
+        copyFileSync(f, f + '.bak')
+        upgraded = true
+      }
+    }
+    if (upgraded) console.log(`\n检测到旧版扩展，已备份为 *.bak`)
+
+    copyFileSync(srcTs, destTs)
+    copyFileSync(srcPy, destPy)
+    console.log(`\n${upgraded ? '已更新' : '已安装'} Pi 扩展到 ${destDir}`)
     console.log('  index.ts          /bilibili qr | tr | status')
     console.log('  login_helper.py   扫码登录的 Python 帮手')
 
