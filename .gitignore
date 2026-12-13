@@ -6,6 +6,10 @@ mcp.json.bak
 node_modules/
 *.log
 *.tmp
+
+# cua 截图产物
+shots/
+
 .DS_Store
 Thumbs.db
 

@@ -21,6 +21,7 @@ import path from 'node:path'
 
 import { HOME, PROFILES, findRazorPreset, discoverAll, summarize } from './lib/discover.mjs'
 import { loadRules, compose, SCENES } from './lib/promptzh.mjs'
+import { loadCua, createCuaTools } from './lib/cua.mjs'
 
 const SERVER_INFO = { name: 'dsh-bridge', version: '1.2.0' }
 const PROTOCOL_VERSION = '2024-11-05'
@@ -225,6 +226,33 @@ const TOOLS = [
 const TOOL_MAP = new Map(TOOLS.map((t) => [t.name, t]))
 
 // ─────────────────────────────────────────────────────────────────────────────
+// cua（可选）
+//   装不上就整块跳过 —— 不是 Windows、或没跑 npm install，桥本体照常工作。
+//   这里的 annotations 会被扩展 cua-guard 拿去决定要不要拦。
+// ─────────────────────────────────────────────────────────────────────────────
+
+const cua = loadCua()
+if (cua.core) {
+  for (const t of createCuaTools(cua.core)) {
+    TOOLS.push({
+      name: t.name,
+      description: t.description,
+      inputSchema: t.inputSchema,
+      annotations: t.annotations,
+      run: async (args) => {
+        const t0 = Date.now()
+        const out = await t.handler(args)
+        return { ok: true, text: JSON.stringify({ ...out, ms: Date.now() - t0 }) }
+      },
+    })
+  }
+  TOOL_MAP.clear()
+  for (const t of TOOLS) TOOL_MAP.set(t.name, t)
+} else {
+  console.error(`[dsh-bridge] cua 不可用：${cua.error}`)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // JSON-RPC
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -252,7 +280,12 @@ async function handle(msg) {
       jsonrpc: '2.0',
       id,
       result: {
-        tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
+        tools: TOOLS.map(({ name, description, inputSchema, annotations }) => ({
+          name,
+          description,
+          inputSchema,
+          ...(annotations ? { annotations } : {}),
+        })),
       },
     }
   }

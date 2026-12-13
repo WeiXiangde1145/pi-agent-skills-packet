@@ -17,6 +17,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { HOME, discoverAll } from './lib/discover.mjs'
+import { loadCua } from './lib/cua.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const argv = new Set(process.argv.slice(2))
@@ -36,6 +37,7 @@ const rows = [
   ['freesearch MCP', found.freeSearchServer, 'DSH_FREESEARCH_MCP'],
   ['bili MCP', found.bili?.script ?? null, 'DSH_BILI_MCP'],
   ['bili Python', found.bili?.python ?? null, 'DSH_BILI_PYTHON'],
+  ['cua core', found.cua, 'DSH_CUA_CORE'],
 ]
 
 console.log('探测结果：\n')
@@ -58,6 +60,22 @@ if (!found.promptZhPlugin) {
 }
 if (!found.freeSearchServer || !found.bili) {
   console.log('提示：freesearch / bili 缺了不影响 dsh-bridge 本体，只是少那两组工具。')
+}
+let cuaReady = false
+if (found.cua) {
+  let cuaOk
+  try {
+    cuaOk = loadCua()
+  } catch (e) {
+    cuaOk = { core: null, error: e?.message || String(e) }
+  }
+  if (cuaOk.core) {
+    cuaReady = true
+    console.log('提示：cua 可用，将多出 11 个 cua_* 桌面操作工具。')
+  } else {
+    console.log(`提示：cua 文件在，但加载失败（${cuaOk.error}）。`)
+    console.log('      多半是没跑 npm install，或不是 Windows。修好后重启即生效。')
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -89,7 +107,7 @@ servers['dsh-bridge'] = {
   command: 'node',
   args: [path.join(HERE, 'server.mjs')],
   exposure: 'direct',
-  description: 'DSH razor 快准狠预设 + dsh-prompt-zh 中文规则的读取与导出（5 个工具）',
+  description: 'DSH razor 快准狠预设 + dsh-prompt-zh 中文规则 + cua 桌面操作（5 个基础工具；cua 可用时再 +11）',
 }
 
 const config = { $schema: 'https://pi.dev/schemas/mcp.schema.json', mcpServers: servers }
@@ -201,5 +219,21 @@ if (TO_EXT) {
       console.log('   装好 dsh-bili-subagent 后重跑本脚本，或设 PI_BILI_PYTHON 指过去。')
     }
     console.log('\n在 Pi 里跑 /reload，然后输入 /bilibili qr 试试。')
+  }
+
+  // ── cua 安全闸 ───────────────────────────────────────────────────────────
+  // 单独一个目录：它跟 /bilibili 毫无关系，混在一起将来改一个会碰坏另一个。
+  const guardSrc = path.join(HERE, 'extension', 'cua-guard.ts')
+  if (existsSync(guardSrc)) {
+    const guardDir = path.join(HOME, '.pi', 'agent', 'extensions', 'cua-guard')
+    mkdirSync(guardDir, { recursive: true })
+    const guardDest = path.join(guardDir, 'index.ts')
+    if (existsSync(guardDest)) copyFileSync(guardDest, guardDest + '.bak')
+    copyFileSync(guardSrc, guardDest)
+    console.log(`\n已安装 cua 安全闸到 ${guardDir}`)
+    console.log('  拦截 cua_click / drag / key / type / paste / focus / shot，会话级确认')
+    if (!cuaReady) {
+      console.log('  注意：cua 本体没起来（见上面的提示），这个闸现在没东西可拦。')
+    }
   }
 }

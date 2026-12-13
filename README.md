@@ -4,7 +4,7 @@
 
 Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块；DSH 跑在 [cordis](https://github.com/cordisjs/core) 上，插件是 `dsh.bundle.patch` 注入。两套框架没有交集，插件包互相装不上。**MCP 是两边唯一都讲的语言**，所以走桥。
 
-四块能力，合计 **37 个工具**：
+五块能力，合计 **48 个工具**：
 
 | 能力 | 来源 | 接入方式 | 工具数 |
 |---|---|---|---|
@@ -12,11 +12,13 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 | **bilibili** | `dsh-bili-subagent` | 官方自带 Python MCP `bili-duty/mcp_server.py`，Pi 直连 | 30 |
 | **razor（快准狠预设）** | `dsh-preset-razor` | **本仓库 `server.mjs`** 读 persona 块 | 2 |
 | **promptzh（中文思考规则）** | `dsh-prompt-zh` | **本仓库 `server.mjs`** 读规则常量 | 3 |
+| **cua（桌面操作）** | `dsh-cua`（已 vendor） | **本仓库 `server.mjs`** 直调 Win32 | 11 |
 
-除了这 37 个 MCP 工具，仓库里还有两样不走 MCP 的东西：
+除了这 48 个 MCP 工具，仓库里还有三样不走 MCP 的东西：
 
 - **`pi-ui`** —— 一个替代客户端，命令叫 `pi-ui`，用法和 `pi` 一样，让你看得见它在想什么、调什么工具（[下面](#pi-ui看得清它在干什么)）
 - **`/bilibili` 扩展** —— 扫码登录用，原因见 [MCP 和扩展，各管什么](#mcp-和扩展各管什么)
+- **`cua-guard` 扩展** —— 桌面操作的确认闸，原因见 [cua：把鼠标交出去之前](#cua把鼠标交出去之前)
 
 ---
 
@@ -90,13 +92,15 @@ dsh-free-search/package.json
 | Pi | 已安装 | `pi --version` |
 | DSH 插件 | 至少装了你要用的那几个 | 见下方"探测" |
 
-本仓库**零依赖**，不需要 `npm install`。
+**razor / promptzh 零依赖**，不装 `npm install` 也能用。只有 **cua** 需要两个包
+（`koffi` 调 Win32、`jpeg-js` 编图），不装就只少那 11 个工具。
 
 ### 第 1 步：克隆
 
 ```bash
 git clone https://github.com/WeiXiangde1145/pi-dsh-bridge.git
 cd pi-dsh-bridge
+npm install          # 只有想要 cua 才需要
 ```
 
 ### 第 2 步：探测本机情况
@@ -105,15 +109,17 @@ cd pi-dsh-bridge
 node install.mjs
 ```
 
-它会去找四样东西，并告诉你哪些找到了、哪些缺：
+它会去找几样东西，并告诉你哪些找到了、哪些缺：
 
 ```
 探测结果：
 
   ✓ razor 预设       ~/.dsh/profiles/web/node_modules/dsh-preset-razor/cordis.patch.yml
+  ✓ prompt-zh 插件    ~/.dsh/profiles/web/node_modules/dsh-prompt-zh/...
   ✓ freesearch MCP  ~/.dsh/profiles/web/node_modules/dsh-free-search/bin/mcp.js
   ✓ bili MCP        ~/.dsh/bili-duty/mcp_server.py
   ✓ bili Python     ~/.dsh/bili-duty/.venv/bin/python
+  ✓ cua core        ./vendor/dsh-cua/core.cjs
 ```
 
 有 `✗` 的，用对应环境变量指过去再跑一次：
@@ -124,6 +130,10 @@ node install.mjs
 | freesearch server | `DSH_FREESEARCH_MCP` |
 | bili server | `DSH_BILI_MCP` |
 | bili 的 python | `DSH_BILI_PYTHON` |
+| cua 的 core | `DSH_CUA_CORE` |
+
+注意 `✓ cua core` 只说明**文件在**。能不能真跑起来还要看 Windows + `npm install`，
+脚本会接着打印 `提示：cua 可用` 或加载失败的原因。
 
 ### 第 3 步：生成配置并装进 Pi
 
@@ -183,7 +193,7 @@ node install.mjs --to-extension
 pi mcp list
 ```
 
-应该看到三个 server 都连上，工具数为 `2 / 30 / 5`。
+应该看到三个 server 都连上，工具数为 `2 / 30 / 16`（cua 装不上时是 `5`）。
 
 进 Pi 后用 `/mcp` 看每个 server 的状态、工具清单、exposure，也能单独启停。
 
@@ -262,6 +272,28 @@ pi mcp list
 | `razor_read` | 读 persona 的 `prefix` / `suffix` 原文 |
 | `razor_export` | 写成目标 agent 能吃的文件。`out` 默认 `~/.pi/agent/AGENTS.md`，`mode` = `overwrite` / `append` / `prompt` |
 
+### dsh-bridge — cua（11，Windows only）
+
+这 11 个工具**只在能加载 `vendor/dsh-cua/core.cjs` 时出现**——即 Windows + 跑过 `npm install`。否则整个跳过，桥照常工作。
+
+| 工具 | 说明 | 会拦吗 |
+|---|---|---|
+| `cua_shot` | 整屏截图存 jpg，返回路径 / 宽高 / 字节数 | ✅ **最重要的一条** |
+| `cua_zoom` | 放大屏幕某块 2-8 倍，带网格好数像素 | ❌ |
+| `cua_windows` | 列可见窗口：句柄 / 标题 / 类名 / 是否最小化 | ❌ |
+| `cua_focus` | 把窗口切到前台 | ✅ 抢焦点 |
+| `cua_move` | 只移动指针，不点 | ❌ |
+| `cua_click` | 移动并点击（left / right / middle） | ✅ |
+| `cua_drag` | 按住左键从 A 拖到 B | ✅ |
+| `cua_key` | 按扫描码发键，支持组合键、`holdMs` 按住 | ✅ |
+| `cua_scroll` | 滚轮 | ❌ |
+| `cua_type` | 粘贴文字（走剪贴板，中文不丢字） | ✅ |
+| `cua_paste` | 同上，语义更明确的别名 | ✅ |
+
+> **`cua_shot` 为什么在最该拦的那一档**：它本身不改任何东西（`readOnlyHint: true`），
+> 但它把**整块屏幕**送进模型上下文——里面可能有密码框、私聊、支付界面。
+> 这是 CUA 类工具最容易漏掉的泄漏口。
+
 ---
 
 ## Pi 扩展：/bilibili 扫码登录
@@ -310,6 +342,69 @@ login_helper.py   扫码登录的 Python 帮手
 ### 踩过的坑
 
 **`exit` 事件不等于输出读完了。** 子进程在「已有凭证」时会吐一条 `already_logged_in` 就秒退，用 `child.on('exit')` 判定会读漏那条记录，表现为「明明登录了却提示失败」。必须用 `child.on('close')`，它等 stdio 流真正关闭。
+
+## cua：把鼠标交出去之前
+
+这是本仓库唯一一块**能真的动你的电脑**的能力：截屏、点鼠标、拖窗口、敲键盘。坐标是模型给的，它照做，不判断该不该点。
+
+所以它被拆成两半：
+
+| | 在哪 | 管什么 |
+|---|---|---|
+| **能力层** | MCP（`server.mjs`） | 模型能用哪些动作 |
+| **安全闸** | Pi 扩展（`extension/cua-guard.ts`） | 这些动作准不准做 |
+
+为什么能力层不也做成扩展：`core.cjs` 用 koffi 直调 `user32.dll`，是原生 FFI。**它崩了绝不能带走 Pi**，所以必须跑在独立进程里。这是硬要求，不是偏好。
+
+### 装
+
+```bash
+npm install            # koffi + jpeg-js，cua 才起得来
+node install.mjs --write --to-pi
+node install.mjs --to-extension   # 顺带装安全闸
+```
+
+不是 Windows、或没跑 `npm install` 的话，cua 整块跳过，其余工具照常。启动时 stderr 会写一行原因。
+
+### 安全闸：会话级，不是每次问
+
+第一次真正需要确认时问一次，给四个选项：
+
+```
+允许 cua_click？
+会真的点击鼠标
+坐标 (640, 360)，left 键
+
+  仅这一次
+  本会话全部允许（不再询问）
+  拒绝
+  一直询问（恢复默认）
+```
+
+- **仅这一次** —— 只放行这一次，下次还问
+- **本会话全部允许** —— 本会话内不再打扰，换会话（新开 / 恢复 / fork / reload）重新问
+- **拒绝** —— 拦下，模型会收到 `block` 原因
+- **一直询问** —— 撤销「全部允许」，回到逐次确认
+
+**为什么不做成每次必问**：每点一下弹一次窗，三分钟就能把人的耐心磨光。而人一旦开始习惯性点「允许」，这道闸就等于没有。宁可少问几次、但每一次都是真在看。
+
+**没有交互界面时一律拒绝**，不静默放行。`ctx.hasUI === false`（比如非交互式跑）时直接 `block`——这道闸存在的意义就是「没人看着的时候别动手」。
+
+### 模型看不见图怎么办
+
+`cua_shot` 返回的是**文件路径**，不是图。模型要真看见，得自己用 `read` 工具读它，而且**模型得支持视觉输入**。
+
+`deepseek-v4.1-flash` 这类纯文本模型不支持。这时候只能靠：
+- `cua_windows` 拿窗口标题和位置，盲点
+- `cua_zoom` 放大一小块后……还是得看，纯文本模型看不到
+
+所以**盲操作有真实风险**。用纯文本模型跑 cua 之前，先想清楚最坏后果是什么。
+
+### 屏幕尺寸
+
+坐标按 `cua_shot` 那张图的像素算，DPI 已按每显示器感知处理（`SetProcessDpiAwarenessContext`）。本机实测 **1366×768**——换个分辨率坐标当然要重算，别照抄。
+
+---
 
 ## pi-ui：看得清它在干什么
 
@@ -407,6 +502,10 @@ pi-ui --mock
 | B 站登录 / 退出 | **扩展** | 一次性配置动作，用户要确定性，还要扫码 UI |
 | 刷视频、搜内容、发评论 | **MCP** | 判断型任务，得模型自己决定搜什么、挑哪条 |
 | razor / promptzh 规则 | **MCP** | 不需要交互，只要把文本资产读出来落盘 |
+| 截图、点鼠标、敲键盘 | **MCP** | 模型自己决定什么时候动、动哪 |
+| 「这次准不准点」 | **扩展** | 只有扩展能在 `tool_call` 里**拦下来**；MCP 协议没有权限概念 |
+
+cua 是**两块拼起来**的最典型例子：光有 MCP，模型想点就点；光有扩展，模型根本调不到。缺一半都不成立。
 
 > **MCP 也不是完全碰不了 UI**：协议有 `elicitation`（向客户端请求用户输入）和 MCP Apps（server 提供交互式界面）。但都要求客户端支持，且解决的是「工具执行中途需要问用户」，不是「用户主动发起一个操作」。B 站登录属于后者。
 
@@ -422,10 +521,10 @@ node probe/probe.mjs      # 只测 freesearch / bili 两个原生 server
 实测输出：
 
 ```
-dsh-bridge ready | razor=... | freesearch=... | bili=...
-serverInfo: {"name":"dsh-bridge","version":"1.1.0"}
-tools: 5
-razor_read      → ===== suffix ===== ...
+dsh-bridge ready | razor=... | freesearch=... | bili=... | cua=.../vendor/dsh-cua/core.cjs
+serverInfo: {"name":"dsh-bridge","version":"1.2.0"}
+tools: 16
+  razor_read ... promptzh_compose ... cua_shot ... cua_paste
 ```
 
 ---
@@ -475,6 +574,11 @@ Pi 里跑 `/reload`，或者直接重开。
 - **不支持 legacy SSE**：Pi 只认 stdio 和 Streamable HTTP。本仓库接的几个本来就是 stdio，无影响
 - **razor 只是提示词**：它不会给 Pi 带来 DSH 那套工具（`todo_write`、`pwsh` 等），工具得靠 MCP 另外接
 - **razor 的 persona 块靠手写 YAML 解析**：只认 `|-` 块标量，够用但不通用
+- **cua 只在 Windows 上能用**：`core.cjs` 直调 `user32.dll` / `gdi32.dll`，别的系统上整块跳过
+- **cua 装了 koffi 原生模块**：Node 大版本升级后可能要重装（`npm rebuild`）
+- **`cua_shot` 返回路径不返回图**：模型必须支持视觉输入、且自己用 `read` 读，否则等于瞎
+- **cua 的坐标不做校验**：模型给 99999 就发 99999，系统会把它夹到屏幕边缘，但不会有任何提示
+- **安全闸拦的是 Pi 里的调用**：换别的 MCP 客户端（Cursor、Claude Desktop）就没这道闸了
 
 ---
 
