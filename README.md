@@ -13,7 +13,10 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 | **razor（快准狠预设）** | `dsh-preset-razor` | **本仓库 `server.mjs`** 读 persona 块 | 2 |
 | **promptzh（中文思考规则）** | `dsh-prompt-zh` | **本仓库 `server.mjs`** 读规则常量 | 3 |
 
-除了这 37 个 MCP 工具，仓库里还有一个 **Pi 扩展**（`/bilibili` 扫码登录），它不走 MCP —— 原因见 [MCP 和扩展，各管什么](#mcp-和扩展各管什么)。
+除了这 37 个 MCP 工具，仓库里还有两样不走 MCP 的东西：
+
+- **`pi-view`** —— 一个替代客户端，让你看得见 Pi 在想什么、调什么工具（[下面](#pi-view看得清它在干什么)）
+- **`/bilibili` 扩展** —— 扫码登录用，原因见 [MCP 和扩展，各管什么](#mcp-和扩展各管什么)
 
 ---
 
@@ -307,6 +310,62 @@ login_helper.py   扫码登录的 Python 帮手
 ### 踩过的坑
 
 **`exit` 事件不等于输出读完了。** 子进程在「已有凭证」时会吐一条 `already_logged_in` 就秒退，用 `child.on('exit')` 判定会读漏那条记录，表现为「明明登录了却提示失败」。必须用 `child.on('close')`，它等 stdio 流真正关闭。
+
+## pi-view：看得清它在干什么
+
+Pi 自己的 TUI 不告诉你四件事：它在不在想、想的是什么、在跑哪个工具、什么时候被停了。`pi-view` 补的就是这个。
+
+**⚠️ 关键：它是替代客户端，不是给 Pi 打的补丁。**
+
+```
+pi           → Pi 自己的老界面（装了这个仓库也不会变）
+pi-view      → 新界面（思考过程、工具调用、停止原因都有）
+```
+
+同一个 `pi` 进程、同一份会话、同一套工具，只是**外面套了个画得清楚的壳**。原理是起 `pi --mode rpc` 子进程，读它的事件流（`thinking_delta`、`tool_execution_start`、`agent_settled`…）自己渲染。
+
+### 装
+
+`install.bat` 的第 7 步会做，不用管。手动装的话：
+
+```powershell
+# 拷到 Pi 的配置目录
+xcopy /E /I /Y pi-view "%USERPROFILE%\.pi\agent\pi-view"
+```
+
+再让 `pi-view` 这个命令能用 —— 在 PowerShell 里执行一次：
+
+```powershell
+Add-Content $PROFILE 'function pi { & node "$env:USERPROFILE\.pi\agent\pi-view\pi-view.mjs" @args }'
+```
+
+**想退回**：把那行删掉，或者直接敲 `pi.cmd` 走原生界面。
+
+### 长这样
+
+```
+ / 思考中 12.4s        2 工具在跑 · 18.3k tok · $0.021 · think:medium
+-----------------------------------------------------------------------
+> 帮我看看这个仓库能不能接上 Pi
+  > 思考 8.2s                                    ← 想完自动折叠成一行
+看完了。purge 那 15 个工具确实没用……
+  + bash: grep -rn purge server.mjs  [ok 880ms]  ← 工具卡片，带耗时
+    server.mjs: 已无 purge 引用
+- 上下文已压缩：150k → 32k tokens
+-----------------------------------------------------------------------
+>
+Enter 发送  Ctrl+C 中断  Esc 中断+清队列  Ctrl+T 折叠思考  Ctrl+Q 退出
+```
+
+### 自己验证
+
+没装 Pi 也能先看界面长什么样：
+
+```powershell
+node pi-view\pi-view.mjs --mock
+```
+
+它用内置的假事件流跑一遍，不连真 Pi。
 
 ## MCP 和扩展，各管什么
 

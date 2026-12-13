@@ -57,10 +57,10 @@ if errorlevel 1 (
     goto :fail
 )
 for /f "delims=" %%v in ('node --version 2^>nul') do set "NODEVER=%%v"
-echo   [1/6] Node.js !NODEVER!                       OK
+echo   [1/7] Node.js !NODEVER!                       OK
 
 REM ─── 2. 找 Pi 进程 ─────────────────────────────────────────────────────────
-echo   [2/6] 查找正在运行的 Pi ...
+echo   [2/7] 查找正在运行的 Pi ...
 
 if not exist "%REPO%\scripts\find-pi.ps1" (
     echo         [X] 缺少 scripts\find-pi.ps1
@@ -105,7 +105,7 @@ if defined PI_CMD echo         CMD: !PI_CMD!
 echo.
 
 REM ─── 3. 关掉 Pi ────────────────────────────────────────────────────────────
-echo   [3/6] 关闭 Pi 进程（它跑着会覆盖配置文件）
+echo   [3/7] 关闭 Pi 进程（它跑着会覆盖配置文件）
 echo         注意：未保存的对话会丢，这是正常现象
 
 REM 必须带 /T：Pi 会把 MCP server 作为子进程拉起来（node server.mjs、
@@ -127,7 +127,7 @@ echo         已关闭（含它拉起的 MCP 子进程）        OK
 echo.
 
 REM ─── 4. 探测环境 ───────────────────────────────────────────────────────────
-echo   [4/6] 探测本机环境
+echo   [4/7] 探测本机环境
 
 if not exist "%REPO%\scripts\check-env.ps1" (
     echo         [X] 缺少 scripts\check-env.ps1
@@ -173,7 +173,7 @@ if "%BILI_CRED%"=="1" (echo         B站登录: 已登录) else (echo         B�
 echo.
 
 REM ─── 5. 注入 MCP 配置 ──────────────────────────────────────────────────────
-echo   [5/6] 注入 MCP 配置
+echo   [5/7] 注入 MCP 配置
 
 node "%REPO%\install.mjs" --write --to-pi
 if errorlevel 1 (
@@ -220,7 +220,7 @@ if defined BILI_MCP (
 
 REM ─── 6. 装 Pi 扩展 ─────────────────────────────────────────────────────────
 echo.
-echo   [6/6] 安装 /bilibili 扩展
+echo   [6/7] 安装 /bilibili 扩展
 
 if exist "%REPO%\extension\bilibili.ts" (
     node "%REPO%\install.mjs" --to-extension
@@ -231,15 +231,61 @@ if exist "%REPO%\extension\bilibili.ts" (
     echo         跳过（仓库里没有 extension\bilibili.ts）
 )
 
+REM ─── 7. 装 pi-view（看得见思考和工具的界面）─────────────────────────────
+echo.
+echo   [7/7] 安装 pi-view 界面
+
+if exist "%REPO%\pi-view\pi-view.mjs" (
+    set "PVDEST=%USERPROFILE%\.pi\agent\pi-view"
+    if not exist "!PVDEST!" mkdir "!PVDEST!"
+
+    xcopy /E /I /Y /Q "%REPO%\pi-view" "!PVDEST!" >nul 2>nul
+    if errorlevel 1 (
+        echo         [!] 复制 pi-view 失败
+    ) else (
+        echo         pi-view 已装到 !PVDEST!
+
+        REM 把启动器放进 npm 全局 bin，这样任何目录敲 pi-view 都能用
+        set "NPM_PREFIX="
+        for /f "delims=" %%p in ('npm prefix -g 2^>nul') do set "NPM_PREFIX=%%p"
+        if defined NPM_PREFIX (
+            if exist "!NPM_PREFIX!\" (
+                > "!NPM_PREFIX!\pi-view.bat" echo @echo off
+                >> "!NPM_PREFIX!\pi-view.bat" echo chcp 65001 ^>nul 2^>nul
+                >> "!NPM_PREFIX!\pi-view.bat" echo node "!PVDEST!\pi-view.mjs" %%*
+                echo         launcher: !NPM_PREFIX!\pi-view.bat
+                echo         现在任意目录敲  pi-view  就能用新界面
+            ) else (
+                echo         [!] 没找到 npm 全局目录，手动跑：
+                echo             node "!PVDEST!\pi-view.mjs"
+            )
+        ) else (
+            echo         [!] npm 不在 PATH，没装 launcher。手动跑：
+            echo             node "!PVDEST!\pi-view.mjs"
+        )
+    )
+) else (
+    echo         跳过（仓库里没有 pi-view\pi-view.mjs）
+)
+
 REM ─── 完成 ──────────────────────────────────────────────────────────────────
 echo.
 echo  ============================================================
 echo    装完了
 echo  ============================================================
 echo.
+echo    ★ pi-view 和新界面 ★
+echo.
+echo      敲 pi       = Pi 自己的老界面（还是看不清它在干什么）
+echo      敲 pi-view   = 新界面（思考过程、工具调用、停止原因都看得见）
+echo.
+echo      想让 pi 直接变成新界面，在 PowerShell 里执行一次：
+echo        Add-Content $PROFILE 'function pi { ^& pi-view @args }'
+echo      然后重开窗口。想退回就删掉那行。
+echo.
 echo    接下来：
-echo      1. 重新打开终端，输入 pi
-echo      2. 在 Pi 里输入  /mcp        （看三个 server 连上没有）
+echo      1. 重新打开终端，输入 pi-view   （不是 pi）
+echo      2. 在界面里输入  /mcp        （看三个 server 连上没有）
 echo      3. 输入          /bilibili qr （扫码登录 B 站）
 echo.
 echo    如果 /bilibili 没出现，在 Pi 里输入 /reload 再试。
