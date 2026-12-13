@@ -338,13 +338,22 @@ echo      1. 重新打开终端，输入 pi-ui   （不是 pi）
 echo      2. 在界面里输入  /mcp        （看三个 server 连上没有）
 echo      3. 输入          /bilibili qr （扫码登录 B 站）
 echo.
-echo    ★ 桌面操作（cua）★
+echo    ● 桌面操作（cua）
 echo.
-echo      模型能截屏、点鼠标、敲键盘了。第一次动手会弹窗问你：
-echo         仅这一次 / 本会话全部允许 / 拒绝
+echo      装完就能用，默认不弹窗——截屏、点鼠标、敲键盘都直接做。
 echo.
-echo      敲 /reload 让新扩展生效。没有那 11 个 cua_* 工具，
-echo      说明 npm install 没成功——重跑本脚本即可。
+echo      为什么默认不拦：每点一下问一次，人很快就会闭眼点允许，
+echo      那这道闸就只剩噪音。代价是坐标由模型给，它不判断该不该点。
+echo.
+echo      想恢复确认，设一个环境变量再重开 Pi：
+echo         set PI_CUA_GUARD=ask
+echo.
+echo      可选值：off 全放行（默认）/ ask 每次都问 / session 问一次 / block 全拒
+echo      也可以写进 ~/.pi/agent/settings.json：
+echo         { "cuaGuard": { "mode": "ask" } }
+echo.
+echo      如果 /reload 后没多出 11 个 cua_* 工具，
+echo      说明 npm install 没成功，或者不是 Windows。
 echo.
 echo    ● 网页抓取（firecrawl）
 echo.
