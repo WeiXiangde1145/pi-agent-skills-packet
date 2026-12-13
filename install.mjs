@@ -150,7 +150,7 @@ if (WRITE) {
       try {
         previous = JSON.parse(readFileSync(target, 'utf8'))
       } catch {
-        console.log('  ⚠️ 原配置不是合法 JSON，将整体重写（原文已在 .bak）')
+        console.log('  [!] existing config is not valid JSON, rewriting (backup in .bak)')
         previous = null
       }
     }
@@ -172,14 +172,14 @@ if (WRITE) {
       }
       writeFileSync(target, JSON.stringify(merged, null, 2) + '\n', 'utf8')
       console.log(`已合并装到 ${target}`)
-      if (kept.length) console.log(`  保留原有 server：${kept.join(', ')}`)
-      if (replaced.length) console.log(`  更新/覆盖同名：${replaced.join(', ')}`)
-      else console.log('  新增：' + Object.keys(config.mcpServers).join(', '))
+      if (kept.length) console.log(`  kept: ${kept.join(', ')}`)
+      if (replaced.length) console.log(`  replaced: ${replaced.join(', ')}`)
+      else console.log('  added: ' + Object.keys(config.mcpServers).join(', '))
     } else {
       writeFileSync(target, text, 'utf8')
       console.log(`已装到 ${target}`)
     }
-    console.log('\n接着跑：pi mcp list')
+    console.log('\nnext: pi mcp list')
   }
 }
 
@@ -240,4 +240,12 @@ if (TO_EXT) {
       console.log('  注意：cua 本体没起来（见上面的提示），这个闸现在没东西可拦。')
     }
   }
+}
+
+// cmd 的锅：它不等子进程的 stdout 刷完就执行下一行，于是在 install.bat 里
+// `node ...` 之后紧跟着的 chcp 936 会抢在最后几行输出之前生效，那几行
+// UTF-8 字节就被按 GBK 解码显示成乱码。退出前等一下，把缓冲冲干净。
+// （只在被 bat 拉起来的时候等，手动跑不需要。）
+if (!process.stdout.isTTY) {
+  await new Promise((r) => process.stdout.write('', r))
 }

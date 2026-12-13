@@ -1,5 +1,4 @@
 @echo off
-chcp 65001 >nul 2>nul
 setlocal enabledelayedexpansion
 title pi-dsh-bridge - 安装
 
@@ -33,7 +32,7 @@ echo    把 DSH 的能力接进 Pi
 echo  ============================================================
 echo.
 
-REM ─── 0. 位置自检 ───────────────────────────────────────────────────────────
+REM --- 0. 位置自检 -----------------------------------------------------------
 if not exist "%REPO%\install.mjs" (
     echo   [X] 当前目录里没有 install.mjs
     echo.
@@ -47,7 +46,7 @@ if not exist "%REPO%\extension\bilibili.ts" (
     echo.
 )
 
-REM ─── 1. Node ───────────────────────────────────────────────────────────────
+REM --- 1. Node ---------------------------------------------------------------
 where node >nul 2>nul
 if errorlevel 1 (
     echo   [X] 没检测到 Node.js
@@ -59,7 +58,7 @@ if errorlevel 1 (
 for /f "delims=" %%v in ('node --version 2^>nul') do set "NODEVER=%%v"
 echo   [1/8] Node.js !NODEVER!                       OK
 
-REM ─── 2. 找 Pi 进程 ─────────────────────────────────────────────────────────
+REM --- 2. 找 Pi 进程 ---------------------------------------------------------
 echo   [2/8] 查找正在运行的 Pi ...
 
 if not exist "%REPO%\scripts\find-pi.ps1" (
@@ -104,7 +103,7 @@ if defined PI_EXE echo         EXE: !PI_EXE!
 if defined PI_CMD echo         CMD: !PI_CMD!
 echo.
 
-REM ─── 3. 关掉 Pi ────────────────────────────────────────────────────────────
+REM --- 3. 关掉 Pi ------------------------------------------------------------
 echo   [3/8] 关闭 Pi 进程（它跑着会覆盖配置文件）
 echo         注意：未保存的对话会丢，这是正常现象
 
@@ -126,7 +125,7 @@ timeout /t 2 /nobreak >nul
 echo         已关闭（含它拉起的 MCP 子进程）        OK
 echo.
 
-REM ─── 4. 探测环境 ───────────────────────────────────────────────────────────
+REM --- 4. 探测环境 -----------------------------------------------------------
 echo   [4/8] 探测本机环境
 
 if not exist "%REPO%\scripts\check-env.ps1" (
@@ -185,10 +184,12 @@ if "%CUA_CORE%"=="1" (
 )
 echo.
 
-REM ─── 5. 注入 MCP 配置 ──────────────────────────────────────────────────────
+REM --- 5. 注入 MCP 配置 ------------------------------------------------------
 echo   [5/8] 注入 MCP 配置
 
+chcp 65001 >nul 2>nul
 node "%REPO%\install.mjs" --write --to-pi
+chcp 936 >nul 2>nul
 if errorlevel 1 (
     echo.
     echo         [X] 注入失败，看上面的报错
@@ -196,7 +197,7 @@ if errorlevel 1 (
     goto :fail
 )
 
-REM ─── 5.5 补 B 站依赖 ───────────────────────────────────────────────────────
+REM --- 5.5 补 B 站依赖 -------------------------------------------------------
 if defined BILI_MCP (
     if not defined BILI_PY (
         echo.
@@ -231,7 +232,7 @@ if defined BILI_MCP (
     echo             想用 B 站工具：先在 Windows 上装 DSH 并启用 dsh-bili-subagent。
 )
 
-REM ─── 6. 装 cua 依赖 ───────────────────────────────────────────────────────
+REM --- 6. 装 cua 依赖 -------------------------------------------------------
 REM koffi 是原生模块（直调 user32.dll），必须装实物，光拷源码跑不起来。
 REM 装不上不算失败：cua 整块跳过，razor / promptzh 照常。
 if "%CUA_CORE%"=="1" (
@@ -253,7 +254,7 @@ if "%CUA_CORE%"=="1" (
     )
 )
 
-REM ─── 7. 装 Pi 扩展 ─────────────────────────────────────────────────────────
+REM --- 7. 装 Pi 扩展 ---------------------------------------------------------
 echo.
 echo   [7/8] 安装 Pi 扩展（/bilibili + cua 安全闸）
 
@@ -265,13 +266,15 @@ echo         跳过（仓库里没有扩展文件）
 goto :ext_done
 
 :do_ext
+chcp 65001 >nul 2>nul
 node "%REPO%\install.mjs" --to-extension
+chcp 936 >nul 2>nul
 if errorlevel 1 (
     echo         [!] 扩展安装失败
 )
 :ext_done
 
-REM ─── 7. 装 pi-ui（看得见思考和工具的界面）─────────────────────────────
+REM --- 7. 装 pi-ui（看得见思考和工具的界面）-----------------------------
 echo.
 echo   [8/8] 安装 pi-ui 界面
 
@@ -319,7 +322,7 @@ if exist "%REPO%\pi-ui\pi-ui.mjs" (
     echo         跳过（仓库里没有 pi-ui\pi-ui.mjs）
 )
 
-REM ─── 完成 ──────────────────────────────────────────────────────────────────
+REM --- 完成 ------------------------------------------------------------------
 echo.
 echo  ============================================================
 echo    装完了
