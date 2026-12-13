@@ -186,10 +186,24 @@ export function startMock({ onRecord, onSend, speed = 1 } = {}) {
     }
   }
 
+  /**
+   * 造一份像样的 usage：大部分输入走缓存（真实场景就是这样，prompt 前缀没变）。
+   * cacheRead 必须非 0，否则统计面板的命中率永远是「—」，等于没测。
+   */
   function usage(input, output) {
+    const cacheRead = Math.round(input * 0.85)
+    const fresh = input - cacheRead
+    const cacheWrite = Math.round(fresh * 0.4)
     return {
-      input, output, cacheRead: 0, cacheWrite: 0, totalTokens: input + output,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: (input + output) * 0.000002 },
+      input: fresh, output, cacheRead, cacheWrite,
+      reasoning: Math.round(output * 0.3),
+      totalTokens: fresh + cacheRead + cacheWrite + output,
+      cost: {
+        input: fresh * 0.000003, output: output * 0.000015,
+        cacheRead: cacheRead * 0.0000003, cacheWrite: cacheWrite * 0.00000375,
+        total: fresh * 0.000003 + output * 0.000015
+             + cacheRead * 0.0000003 + cacheWrite * 0.00000375,
+      },
     }
   }
 
@@ -211,6 +225,18 @@ export function startMock({ onRecord, onSend, speed = 1 } = {}) {
             autoCompactionEnabled: true, messageCount: 0, pendingMessageCount: 0,
           })
           return Promise.resolve({ type: 'response', success: true, data: { model: MODEL, thinkingLevel: 'medium' } })
+        case 'get_session_stats': {
+          const data = {
+            sessionFile: '/mock/session.jsonl', sessionId: 'mock-session',
+            userMessages: 2, assistantMessages: 2, toolCalls: 1,
+            toolResults: 1, totalMessages: 8,
+            tokens: { input: 12400, output: 3100, cacheRead: 96000, cacheWrite: 1800, total: 113300 },
+            cost: 0.0847,
+            contextUsage: { tokens: 60000, contextWindow: 200000, percent: 30 },
+          }
+          respond(cmd, data)
+          return Promise.resolve({ type: 'response', success: true, data })
+        }
         case 'abort': {
           halt()
           respond(cmd)

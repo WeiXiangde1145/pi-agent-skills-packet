@@ -39,7 +39,8 @@ for (let i = 0; i < argv.length; i++) {
   Enter   发送          Ctrl+C  中断 / 空闲时退出
   Esc     清队列并中断   Ctrl+T  折叠或展开全部思考
   ↑ ↓     滚动内容        Ctrl+L  重绘
-  Ctrl+U  清空输入        Ctrl+Q  退出`)
+  Ctrl+U  清空输入        Ctrl+G  统计面板
+  Ctrl+Q  退出`)
     process.exit(0)
   } else opt.extra.push(a)
 }
@@ -55,6 +56,7 @@ let quitting = false
 let spinIdx = 0
 let timer = null
 let rpc = null
+let showStats = false
 
 const setHint = (t) => { hint = t; hintUntil = Date.now() + 2500 }
 
@@ -64,10 +66,25 @@ function tick() {
   const { cols, rows } = screen.size
   spinIdx++
   const { frame, caretRow, caretCol } = buildFrame({
-    state, cols, rows, input, cursor, hint, hintUntil, spinIdx,
+    state, cols, rows, input, cursor, hint, hintUntil, spinIdx, showStats,
   })
   screen.draw(frame)
   screen.placeCursor(caretRow, caretCol)
+}
+
+// ── 统计 ─────────────────────────────────────────────────────────────────────
+/**
+ * 拉会话级统计填到 state.session。
+ *
+ * 为什么单独拉而不是从事件里攒：get_session_stats 给的是**跨整个会话**的
+ * 累计值（含压缩、分支摘要、工具内部调用），事件流里的 usage 只是当前这条
+ * 消息的。两者不是一回事，缓存命中率必须看前者才准。
+ */
+function refreshStats() {
+  if (!rpc) return
+  rpc.send({ type: 'get_session_stats' })
+    .then((res) => { state.takeSessionStats(res.data); tick() })
+    .catch(() => {})
 }
 
 // ── 交互 ─────────────────────────────────────────────────────────────────────
@@ -128,6 +145,11 @@ function onKey(str, key) {
     return void tick()
   }
   if (key?.ctrl && key.name === 'u') { input = ''; cursor = 0; return void tick() }
+  if (key?.ctrl && key.name === 'g') {
+    showStats = !showStats
+    if (showStats) refreshStats()
+    return void tick()
+  }
   if (key?.name === 'escape') { doAbort(true); return void tick() }
   if (key?.name === 'return' || key?.name === 'enter') return void submit()
 
@@ -157,7 +179,11 @@ function onKey(str, key) {
     return void tick()
   }
 
-  // 普通字符
+  // 普通字符。统计面板下不接收 —— 输入框被挡住，打进去看不见，容易误发。
+  if (showStats) {
+    if (key?.name === 'escape') { showStats = false; return void tick() }
+    return
+  }
   if (str && !key?.ctrl && !key?.meta) {
     const chars = [...input]
     chars.splice(cursor, 0, str)
@@ -179,6 +205,8 @@ async function boot() {
         if (rec.type === 'response') return
         const h = state.handle(rec)
         if (h) setHint(h)
+        // 一轮结束才刷新统计 —— 每轮都拉一次，足够新又不费
+        if (rec.type === 'agent_settled') refreshStats()
       },
       onSend: (cmd) => { if (cmd.type === 'prompt') state.addUser(cmd.message) },
     })
@@ -196,6 +224,8 @@ async function boot() {
         }
         const h = state.handle(rec)
         if (h) setHint(h)
+        // 一轮结束才刷新统计 —— 每轮都拉一次，足够新又不费
+        if (rec.type === 'agent_settled') refreshStats()
       },
       onStderr: (t) => {
         const s = String(t).trim()
@@ -215,6 +245,10 @@ async function boot() {
       state.thinkingLevel = d.thinkingLevel || ''
       tick()
     }).catch(() => {})
+
+    // 会话统计：token 明细、缓存读写量、上下文占用都在这。
+    // 只在启动和每轮结束时拉 —— 它每次都全量算，调用太勤会拖慢。
+    refreshStats()
   }
 
   process.stdin.setRawMode?.(true)

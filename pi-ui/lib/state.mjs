@@ -18,7 +18,16 @@ export class ViewState {
     this.statusSince = Date.now()
     this.model = ''
     this.thinkingLevel = ''
-    this.usage = { input: 0, output: 0, totalTokens: 0, cost: 0 }
+    // usage 取自 pi 的 Usage 结构（docs/message-types.md）：
+    //   input / output / cacheRead / cacheWrite / reasoning / totalTokens / cost{5项}
+    // cacheRead 才是「没花钱省下来的那部分」，命中率 = cacheRead / (input + cacheRead)。
+    this.usage = {
+      input: 0, output: 0, cacheRead: 0, cacheWrite: 0,
+      reasoning: 0, totalTokens: 0, cost: 0,
+      costDetail: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    }
+    // 会话级汇总 + 上下文占用，来自 get_session_stats
+    this.session = null
     this.queue = { steering: [], followUp: [] }
     this.compacting = false
     this.retry = null
@@ -233,14 +242,7 @@ export class ViewState {
   #handleUpdate(rec) {
     const ev = rec.assistantMessageEvent
     if (!ev) return
-    if (rec.usage) {
-      this.usage = {
-        input: rec.usage.input || 0,
-        output: rec.usage.output || 0,
-        totalTokens: rec.usage.totalTokens || 0,
-        cost: rec.usage.cost?.total || 0,
-      }
-    }
+    if (rec.usage) this.#takeUsage(rec.usage)
     const ci = ev.contentIndex ?? 0
     let b = this.live.get(ci)
 
@@ -337,14 +339,7 @@ export class ViewState {
     for (const b of this.live.values()) this.#settle(b)
     this.live.clear()
 
-    if (m.usage) {
-      this.usage = {
-        input: m.usage.input || 0,
-        output: m.usage.output || 0,
-        totalTokens: m.usage.totalTokens || 0,
-        cost: m.usage.cost?.total || 0,
-      }
-    }
+    if (m.usage) this.#takeUsage(m.usage)
     if (m.stopReason === 'aborted') this.setStatus('aborted')
     else if (m.stopReason === 'error') {
       this.setStatus('error')
@@ -352,6 +347,52 @@ export class ViewState {
     }
     // shown 仅用于抑制 lint，不参与逻辑
     void shown
+  }
+
+  /**
+   * 收一次 usage。流式中途和消息定稿都会调，所以要把字段读全 ——
+   * 之前只取 4 个字段，cacheRead 被丢掉，等于看不见缓存命中。
+   */
+  #takeUsage(u) {
+    const c = u.cost || {}
+    this.usage = {
+      input: u.input || 0,
+      output: u.output || 0,
+      cacheRead: u.cacheRead || 0,
+      cacheWrite: u.cacheWrite || 0,
+      reasoning: u.reasoning || 0,
+      totalTokens: u.totalTokens || 0,
+      cost: c.total || 0,
+      costDetail: {
+        input: c.input || 0,
+        output: c.output || 0,
+        cacheRead: c.cacheRead || 0,
+        cacheWrite: c.cacheWrite || 0,
+      },
+    }
+  }
+
+  /** 缓存命中率：0~1。没发过请求时返回 null，别显示 0% 骗人。 */
+  get cacheHitRate() {
+    const { input, cacheRead } = this.usage
+    const denom = input + cacheRead
+    if (!denom) return null
+    return cacheRead / denom
+  }
+
+  /** get_session_stats 的响应。字段见 docs/rpc-commands.md。 */
+  takeSessionStats(data) {
+    if (!data) return
+    this.session = {
+      tokens: data.tokens || null,
+      cost: typeof data.cost === 'number' ? data.cost : null,
+      contextUsage: data.contextUsage || null,
+      userMessages: data.userMessages ?? null,
+      assistantMessages: data.assistantMessages ?? null,
+      toolCalls: data.toolCalls ?? null,
+      sessionFile: data.sessionFile || null,
+      sessionId: data.sessionId || null,
+    }
   }
 
   #settle(b) {
