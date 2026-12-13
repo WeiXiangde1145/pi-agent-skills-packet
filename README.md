@@ -4,7 +4,7 @@
 
 Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块；DSH 跑在 [cordis](https://github.com/cordisjs/core) 上，插件是 `dsh.bundle.patch` 注入。两套框架没有交集，插件包互相装不上。**MCP 是两边唯一都讲的语言**，所以走桥。
 
-五块能力，合计 **48 个工具**：
+六块能力，合计 **50 个工具**（firecrawl 配 key 再 +2）：
 
 | 能力 | 来源 | 接入方式 | 工具数 |
 |---|---|---|---|
@@ -13,8 +13,9 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 | **razor（快准狠预设）** | `dsh-preset-razor` | **本仓库 `server.mjs`** 读 persona 块 | 2 |
 | **promptzh（中文思考规则）** | `dsh-prompt-zh` | **本仓库 `server.mjs`** 读规则常量 | 3 |
 | **cua（桌面操作）** | `dsh-cua`（已 vendor） | **本仓库 `server.mjs`** 直调 Win32 | 11 |
+| **firecrawl（网页抓取）** | [Firecrawl](https://firecrawl.dev) 官方 API | **本仓库 `server.mjs`** 走 HTTPS | 2（配 key 4） |
 
-除了这 48 个 MCP 工具，仓库里还有三样不走 MCP 的东西：
+除了这 50 个 MCP 工具，仓库里还有三样不走 MCP 的东西：
 
 - **`pi-ui`** —— 一个替代客户端，命令叫 `pi-ui`，用法和 `pi` 一样，让你看得见它在想什么、调什么工具（[下面](#pi-ui看得清它在干什么)）
 - **`/bilibili` 扩展** —— 扫码登录用，原因见 [MCP 和扩展，各管什么](#mcp-和扩展各管什么)
@@ -198,7 +199,7 @@ node install.mjs --to-extension
 pi mcp list
 ```
 
-应该看到三个 server 都连上，工具数为 `2 / 30 / 16`（cua 装不上时是 `5`）。
+应该看到三个 server 都连上，工具数为 `2 / 30 / 18`（cua 装不上时是 `7`；firecrawl 配了 key 再 `+2`）。
 
 进 Pi 后用 `/mcp` 看每个 server 的状态、工具清单、exposure，也能单独启停。
 
@@ -298,6 +299,35 @@ pi mcp list
 > **`cua_shot` 为什么在最该拦的那一档**：它本身不改任何东西（`readOnlyHint: true`），
 > 但它把**整块屏幕**送进模型上下文——里面可能有密码框、私聊、支付界面。
 > 这是 CUA 类工具最容易漏掉的泄漏口。
+
+### dsh-bridge — firecrawl（2 或 4）
+
+把网页变成 markdown。这一组**没有原生依赖、不用装任何东西**，装好桥就能用。
+
+| 工具 | 说明 | 要 key 吗 |
+|---|---|---|
+| `firecrawl_scrape` | 抓单页转干净 markdown。去导航/广告/评论区，能跑 JS 渲染、能解析 PDF | ❌ |
+| `firecrawl_search` | 联网搜索，**每条结果直接带正文**，省掉「搜完再一个个抓」 | ❌ |
+| `firecrawl_map` | 列出站点所有 URL（只发现不抓，比 crawl 省得多） | ✅ |
+| `firecrawl_crawl` | 整站批量抓，真烧 credits，`limit` 想清楚再调 | ✅ |
+
+**没 key 时只出现前两个**，不是装 4 个然后一半报错——`/map` 和 `/crawl` 在纯免费额度下必然 401，
+与其让人试一次再翻文档，不如干脆不出现。
+
+配置走环境变量：
+
+```bash
+# 可选，不配也能用 scrape / search
+FIRECRAWL_API_KEY=fc-xxxxxxxx
+
+# 可选，自托管时指到自己那套（自托管通常不要 key）
+FIRECRAWL_API_URL=http://localhost:3002
+```
+
+免费额度按 IP 每天算，够试用。要更多就去 <https://firecrawl.dev> 拿个免费 key（送 1000 credits）。
+
+> **它帮你做什么**：从一团 HTML 里抠出正文这件事本身就很难——去掉导航广告评论区、跑 JS 渲染、处理 PDF
+> 和畸形结构。Firecrawl 的价值全在这儿，所以这里只做 HTTP 薄封装，不做自己解析。
 
 ---
 
@@ -584,6 +614,10 @@ Pi 里跑 `/reload`，或者直接重开。
 - **`cua_shot` 返回路径不返回图**：模型必须支持视觉输入、且自己用 `read` 读，否则等于瞎
 - **cua 的坐标不做校验**：模型给 99999 就发 99999，系统会把它夹到屏幕边缘，但不会有任何提示
 - **安全闸拦的是 Pi 里的调用**：换别的 MCP 客户端（Cursor、Claude Desktop）就没这道闸了
+- **firecrawl 抓的是公网内容**：它没有你的登录态，需要登录的后台（网盘、后台管理、付费墙内容）抓不到，会拿到登录页
+- **firecrawl 免 key 有每日限额**：按 IP 算，超了返回 429。而且是别人的服务，抓什么、抓多少都受它条款约束
+- **firecrawl 的 `crawl` 很烧 credits**：一个站点动辄几十上百页，`limit` 不写清楚就直接扣
+- **`install.bat` 是 GBK + CRLF 的**：改成 UTF-8 或加 BOM 会在 cmd 里乱码。里面也不能出现 `─` 这类 GBK 编不了的字符，cmd 会从那一行起解析错位，把注释当命令执行
 
 ---
 

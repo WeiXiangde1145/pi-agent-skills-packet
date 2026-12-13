@@ -26,6 +26,28 @@ const TO_PI = argv.has('--to-pi')
 const TO_EXT = argv.has('--to-extension') || argv.has('--to-ext')
 // 只装扩展时别把探测和配置再打一遍 —— install.bat 已经打过一次了
 const ONLY_EXT = TO_EXT && !WRITE && !TO_PI
+/**
+ * --ascii：让输出只含 ASCII。
+ *
+ * 为什么需要：install.bat 是 GBK 编码的，cmd 按 936 解码它。而 node 的
+ * stdout 永远吐 UTF-8，于是「中文」在 936 控制台上是一堆问号。
+ * 曾经试过在 bat 里临时 `chcp 65001` —— 那更糟：cmd 会从那一行起用 UTF-8
+ * 重新解码整个 bat 文件，而文件本身是 GBK，后面所有中文全毁。
+ *
+ * 所以结论是 bat 全程不切代码页，由它自己用 GBK echo 中文，
+ * node 只说 ASCII 的部分（路径、键名、状态值）。
+ */
+const ASCII = argv.has('--ascii')
+/**
+ * say(中文, 英文)。ASCII 模式打英文，否则打中文。
+ *
+ * 为什么要两套文案而不是机械替换：cmd 936 下 UTF-8 的中文是问号，
+ * 但「把中文逐字换成英文」得到的是 `note?cua ready?adds 11 ? cua_*` 这种
+ * 谁都看不懂的东西。写一套短的英文，人一眼能读完，比硬凑强。
+ */
+const say = (zh, en) => console.log(ASCII ? (en ?? zh) : zh)
+/** 配置里的 description 也要双语 —— 它会被 say(text) 原样打出来。 */
+const desc = (zh, en) => (ASCII ? (en ?? zh) : zh)
 
 const found = discoverAll()
 
@@ -33,35 +55,46 @@ const found = discoverAll()
 // 报告
 // ─────────────────────────────────────────────────────────────────────────────
 
+// [中文标签, 英文标签, 值, 环境变量]
 const rows = [
-  ['razor 预设', found.razorPreset, 'DSH_RAZOR_PRESET'],
-  ['prompt-zh 插件', found.promptZhPlugin, 'DSH_PROMPT_ZH'],
-  ['freesearch MCP', found.freeSearchServer, 'DSH_FREESEARCH_MCP'],
-  ['bili MCP', found.bili?.script ?? null, 'DSH_BILI_MCP'],
-  ['bili Python', found.bili?.python ?? null, 'DSH_BILI_PYTHON'],
-  ['cua core', found.cua, 'DSH_CUA_CORE'],
+  ['razor 预设', 'razor preset', found.razorPreset, 'DSH_RAZOR_PRESET'],
+  ['prompt-zh 插件', 'prompt-zh', found.promptZhPlugin, 'DSH_PROMPT_ZH'],
+  ['freesearch MCP', 'freesearch', found.freeSearchServer, 'DSH_FREESEARCH_MCP'],
+  ['bili MCP', 'bili', found.bili?.script ?? null, 'DSH_BILI_MCP'],
+  ['bili Python', 'bili py', found.bili?.python ?? null, 'DSH_BILI_PYTHON'],
+  ['cua core', 'cua core', found.cua, 'DSH_CUA_CORE'],
+  // firecrawl 不在本机，看的是有没有配 key（无 key 也能用，只是少两个工具）
+  ['firecrawl',
+   'firecrawl',
+   found.firecrawl.key ? (found.firecrawl.selfHosted ? 'key + self-hosted' : 'key') : 'no key (quota)',
+   'FIRECRAWL_API_KEY'],
 ]
 
-console.log('探测结果：\n')
+say('探测结果：\n', 'probe:\n')
 let missing = 0
-for (const [label, value, envVar] of rows) {
+for (const [labelZh, labelEn, value, envVar] of rows) {
+  const label = ASCII ? labelEn : labelZh
   if (value) {
-    console.log(`  ✓ ${label.padEnd(15)} ${value}`)
+    say(`  ✓ ${label.padEnd(15)} ${value}`, `  ok ${label.padEnd(15)} ${value}`)
   } else {
     missing++
-    console.log(`  ✗ ${label.padEnd(15)} <未找到>  可设环境变量 ${envVar} 指过去`)
+    say(`  ✗ ${label.padEnd(15)} <未找到>  可设环境变量 ${envVar} 指过去`,
+      `  -- ${label.padEnd(15)} NOT FOUND  (set ${envVar} to override)`)
   }
 }
-console.log('')
+say('')
 
 if (!found.razorPreset) {
-  console.log('提示：dsh-bridge 本体只依赖 razor 预设，缺了桥会只剩空壳。')
+  say('提示：dsh-bridge 本体只依赖 razor 预设，缺了桥会只剩空壳。',
+    'note: bridge needs the razor preset; without it only a shell is left.')
 }
 if (!found.promptZhPlugin) {
-  console.log('提示：没找到 dsh-prompt-zh 插件，中文规则会用仓库内置副本（可能比插件旧）。')
+  say('提示：没找到 dsh-prompt-zh 插件，中文规则会用仓库内置副本（可能比插件旧）。',
+    'note: dsh-prompt-zh plugin not found, bundled zh rules will be used (may be older).')
 }
 if (!found.freeSearchServer || !found.bili) {
-  console.log('提示：freesearch / bili 缺了不影响 dsh-bridge 本体，只是少那两组工具。')
+  say('提示：freesearch / bili 缺了不影响 dsh-bridge 本体，只是少那两组工具。',
+    'note: freesearch / bili missing is fine, just fewer tools.')
 }
 let cuaReady = false
 if (found.cua) {
@@ -73,11 +106,26 @@ if (found.cua) {
   }
   if (cuaOk.core) {
     cuaReady = true
-    console.log('提示：cua 可用，将多出 11 个 cua_* 桌面操作工具。')
+    say('提示：cua 可用，将多出 11 个 cua_* 桌面操作工具。',
+        'note: cua ready, +11 cua_* desktop tools.')
   } else {
-    console.log(`提示：cua 文件在，但加载失败（${cuaOk.error}）。`)
-    console.log('      多半是没跑 npm install，或不是 Windows。修好后重启即生效。')
+    say(`提示：cua 文件在，但加载失败（${cuaOk.error}）。`,
+      `note: cua files present but load failed (${cuaOk.error}).`)
+    say('      多半是没跑 npm install，或不是 Windows。修好后重启即生效。',
+      '      probably missing npm install, or not Windows. Fix then restart.')
   }
+}
+
+const fc = found.firecrawl
+if (fc.key) {
+  say(`提示：firecrawl 已配 key，4 个工具全开（scrape / search / map / crawl）。`,
+    'note: firecrawl has key, all 4 tools on (scrape / search / map / crawl).')
+  if (fc.selfHosted) say(`      用的是自托管地址 ${fc.api}`, `      self-hosted at ${fc.api}`)
+} else {
+  say('提示：firecrawl 没配 key，只开 scrape / search 两个（按 IP 有每日免费额度）。',
+    'note: firecrawl has no key, only scrape / search (per-IP daily free quota).')
+  say('      map / crawl 需要 key，去 https://firecrawl.dev 拿免费的再设 FIRECRAWL_API_KEY。',
+      '      map / crawl need a key: get a free one at https://firecrawl.dev, set FIRECRAWL_API_KEY.')
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -91,7 +139,10 @@ if (found.freeSearchServer) {
     command: 'node',
     args: [found.freeSearchServer],
     exposure: 'direct',
-    description: '免费多引擎网页搜索与网页正文抓取（2 个工具：web_search / web_fetch）',
+    description: desc(
+      '免费多引擎网页搜索与网页正文抓取（2 个工具：web_search / web_fetch）',
+      'free multi-engine web search + page text fetch (2 tools: web_search / web_fetch)'
+    ),
   }
 }
 
@@ -101,7 +152,10 @@ if (found.bili) {
     args: [found.bili.script],
     cwd: found.bili.cwd,
     exposure: 'deferred',
-    description: 'B站数据采集与互动（30 个 bili_* 工具：搜索/字幕/评论/弹幕/回复/三连/私信/动态/上传）',
+    description: desc(
+      'B站数据采集与互动（30 个 bili_* 工具：搜索/字幕/评论/弹幕/回复/三连/私信/动态/上传）',
+      'Bilibili data + interaction (30 bili_* tools: search/subtitle/comments/danmaku/reply/like/dm/dynamic/upload)'
+    ),
   }
 }
 
@@ -109,20 +163,26 @@ servers['dsh-bridge'] = {
   command: 'node',
   args: [path.join(HERE, 'server.mjs')],
   exposure: 'direct',
-  description: 'DSH razor 快准狠预设 + dsh-prompt-zh 中文规则 + cua 桌面操作（5 个基础工具；cua 可用时再 +11）',
+  description: desc(
+    'DSH razor 快准狠预设 + dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取（7 个基础工具；cua 可用时再 +11，firecrawl 配 key 再 +2）',
+    'DSH razor persona + prompt-zh rules + cua desktop control + firecrawl web scraping (7 base tools; +11 when cua ready, +2 more with a firecrawl key)'
+  ),
 }
 
 const config = { $schema: 'https://pi.dev/schemas/mcp.schema.json', mcpServers: servers }
 const text = JSON.stringify(config, null, 2) + '\n'
 
 if (!ONLY_EXT) {
-  console.log(`\n生成的配置（${Object.keys(servers).length} 个 server）：\n`)
-  console.log(text)
+  say(`\n生成的配置（${Object.keys(servers).length} 个 server）：\n`,
+    `\nconfig (${Object.keys(servers).length} servers):\n`)
+  say(text)
 }
 
 if (!WRITE && !TO_EXT) {
-  console.log('加 --write 写入 ./mcp.json，再加 --to-pi 同时装到 ~/.pi/agent/mcp.json')
-  console.log('加 --to-extension 安装 /bilibili 扩展（扫码登录）到 ~/.pi/agent/extensions/')
+  say('加 --write 写入 ./mcp.json，再加 --to-pi 同时装到 ~/.pi/agent/mcp.json',
+    'add --write to write ./mcp.json, add --to-pi to also install to ~/.pi/agent/mcp.json')
+  say('加 --to-extension 安装 /bilibili 扩展（扫码登录）到 ~/.pi/agent/extensions/',
+    'add --to-extension to install the /bilibili extension to ~/.pi/agent/extensions/')
   process.exit(0)
 }
 
@@ -133,7 +193,7 @@ if (!WRITE && !TO_EXT) {
 if (WRITE) {
   const out = path.join(HERE, 'mcp.json')
   writeFileSync(out, text, 'utf8')
-  console.log(`已写入 ${out}`)
+  say(`已写入 ${out}`, `wrote ${out}`)
 
   if (TO_PI) {
     const target = path.join(HOME, '.pi', 'agent', 'mcp.json')
@@ -146,11 +206,11 @@ if (WRITE) {
     if (existsSync(target)) {
       const backup = target + '.bak'
       writeFileSync(backup, readFileSync(target))
-      console.log(`已有配置备份到 ${backup}`)
+      say(`已有配置备份到 ${backup}`, `backup of existing config: ${backup}`)
       try {
         previous = JSON.parse(readFileSync(target, 'utf8'))
       } catch {
-        console.log('  [!] existing config is not valid JSON, rewriting (backup in .bak)')
+        say('  [!] existing config is not valid JSON, rewriting (backup in .bak)')
         previous = null
       }
     }
@@ -171,15 +231,15 @@ if (WRITE) {
         mcpServers: { ...existingServers, ...config.mcpServers },
       }
       writeFileSync(target, JSON.stringify(merged, null, 2) + '\n', 'utf8')
-      console.log(`已合并装到 ${target}`)
+      say(`已合并装到 ${target}`, `merged into ${target}`)
       if (kept.length) console.log(`  kept: ${kept.join(', ')}`)
       if (replaced.length) console.log(`  replaced: ${replaced.join(', ')}`)
       else console.log('  added: ' + Object.keys(config.mcpServers).join(', '))
     } else {
       writeFileSync(target, text, 'utf8')
-      console.log(`已装到 ${target}`)
+      say(`已装到 ${target}`, `installed into ${target}`)
     }
-    console.log('\nnext: pi mcp list')
+    say('\nnext: pi mcp list')
   }
 }
 
@@ -193,7 +253,8 @@ if (TO_EXT) {
   const srcPy = path.join(srcDir, 'login_helper.py')
 
   if (!existsSync(srcTs) || !existsSync(srcPy)) {
-    console.log(`\n✗ 找不到扩展源文件：\n  ${srcTs}\n  ${srcPy}`)
+    say(`\n✗ 找不到扩展源文件：\n  ${srcTs}\n  ${srcPy}`,
+      `\n!! extension source not found:\n  ${srcTs}\n  ${srcPy}`)
   } else {
     // Pi 的扩展发现规则：一层目录下的 index.ts、或散放的 *.ts。
     // 这里用目录形式，因为 login_helper.py 要跟扩展待在一起。
@@ -210,19 +271,23 @@ if (TO_EXT) {
         upgraded = true
       }
     }
-    if (upgraded) console.log(`\n检测到旧版扩展，已备份为 *.bak`)
+    if (upgraded) say('\n检测到旧版扩展，已备份为 *.bak', '\nold extension backed up to *.bak')
 
     copyFileSync(srcTs, destTs)
     copyFileSync(srcPy, destPy)
-    console.log(`\n${upgraded ? '已更新' : '已安装'} Pi 扩展到 ${destDir}`)
-    console.log('  index.ts          /bilibili qr | tr | status')
-    console.log('  login_helper.py   扫码登录的 Python 帮手')
+    say(`\n${upgraded ? '已更新' : '已安装'} Pi 扩展到 ${destDir}`,
+      `\n${upgraded ? 'updated' : 'installed'} Pi extension at ${destDir}`)
+    say('  index.ts          /bilibili qr | tr | status')
+    say('  login_helper.py   扫码登录的 Python 帮手', '  login_helper.py   QR-login helper')
 
     if (!found.bili?.python) {
-      console.log('\n⚠️ 没探测到 bili 的 Python 环境，登录会失败。')
-      console.log('   装好 dsh-bili-subagent 后重跑本脚本，或设 PI_BILI_PYTHON 指过去。')
+      say('\n⚠️ 没探测到 bili 的 Python 环境，登录会失败。',
+      '\n!! no bili Python env detected, login will fail.')
+      say('   装好 dsh-bili-subagent 后重跑本脚本，或设 PI_BILI_PYTHON 指过去。',
+      '   install dsh-bili-subagent and rerun, or set PI_BILI_PYTHON.')
     }
-    console.log('\n在 Pi 里跑 /reload，然后输入 /bilibili qr 试试。')
+    say('\n在 Pi 里跑 /reload，然后输入 /bilibili qr 试试。',
+    '\nrun /reload in Pi, then try /bilibili qr.')
   }
 
   // ── cua 安全闸 ───────────────────────────────────────────────────────────
@@ -234,10 +299,12 @@ if (TO_EXT) {
     const guardDest = path.join(guardDir, 'index.ts')
     if (existsSync(guardDest)) copyFileSync(guardDest, guardDest + '.bak')
     copyFileSync(guardSrc, guardDest)
-    console.log(`\n已安装 cua 安全闸到 ${guardDir}`)
-    console.log('  拦截 cua_click / drag / key / type / paste / focus / shot，会话级确认')
+    say(`\n已安装 cua 安全闸到 ${guardDir}`, `\ninstalled cua safety gate at ${guardDir}`)
+    say('  拦截 cua_click / drag / key / type / paste / focus / shot，会话级确认',
+      '  gates cua_click / drag / key / type / paste / focus / shot, session-level confirm')
     if (!cuaReady) {
-      console.log('  注意：cua 本体没起来（见上面的提示），这个闸现在没东西可拦。')
+      say('  注意：cua 本体没起来（见上面的提示），这个闸现在没东西可拦。',
+      '  note: cua backend is not up, this gate has nothing to guard right now.')
     }
   }
 }

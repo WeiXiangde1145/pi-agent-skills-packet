@@ -42,7 +42,7 @@ if not exist "%REPO%\install.mjs" (
     goto :fail
 )
 if not exist "%REPO%\extension\bilibili.ts" (
-    echo   [!] 没找到 extension\bilibili.ts，/bilibili 扩展将跳过
+    echo   [X] 没找到 extension\bilibili.ts，/bilibili 扩展将跳过
     echo.
 )
 
@@ -80,7 +80,7 @@ for /f "usebackq tokens=1,* delims==" %%a in ("%TMP_PI%") do (
 if not defined PI_PID (
     echo.
     echo   ============================================================
-    echo    [!] 没检测到正在运行的 Pi
+    echo    [X] 没检测到正在运行的 Pi
     echo   ============================================================
     echo.
     echo    这个脚本要先看到 Pi 在跑，才知道你用的是哪个 Pi、配置该往哪写。
@@ -113,7 +113,7 @@ REM 会变成孤儿进程继续占着凭证文件和端口。加 /T 连整棵树一起收。
 taskkill /PID !PI_PID! /T /F >nul 2>nul
 if errorlevel 1 (
     echo.
-    echo         [!] 关闭失败，可能权限不够，或者它已经自己退了。
+    echo         [X] 关闭失败，可能权限不够，或者它已经自己退了。
     echo             请手动关掉 Pi 再重跑本脚本。
     echo.
     del "%TMP_PI%" >nul 2>nul
@@ -187,9 +187,7 @@ echo.
 REM --- 5. 注入 MCP 配置 ------------------------------------------------------
 echo   [5/8] 注入 MCP 配置
 
-chcp 65001 >nul 2>nul
-node "%REPO%\install.mjs" --write --to-pi
-chcp 936 >nul 2>nul
+node "%REPO%\install.mjs" --write --to-pi --ascii
 if errorlevel 1 (
     echo.
     echo         [X] 注入失败，看上面的报错
@@ -209,25 +207,25 @@ if defined BILI_MCP (
             where python >nul 2>nul || set "PYEXE=py -3"
             !PYEXE! -m venv "%USERPROFILE%\.dsh\bili-duty\.venv"
             if errorlevel 1 (
-                echo         [!] 建虚拟环境失败，B站那组工具会用不了
+                echo         [X] 建虚拟环境失败，B站那组工具会用不了
             ) else (
                 echo         正在装 bilibili-api-python（可能要一两分钟）
                 "%USERPROFILE%\.dsh\bili-duty\.venv\Scripts\python.exe" -m pip install --upgrade pip -i https://pypi.tuna.tsinghua.edu.cn/simple >nul 2>nul
                 "%USERPROFILE%\.dsh\bili-duty\.venv\Scripts\python.exe" -m pip install bilibili-api-python -i https://pypi.tuna.tsinghua.edu.cn/simple
                 if errorlevel 1 (
-                    echo         [!] 装依赖失败，B站那组工具会用不了
+                    echo         [X] 装依赖失败，B站那组工具会用不了
                 ) else (
                     echo         B站依赖装好了                      OK
                 )
             )
         ) else (
-            echo         [!] 本机没有 Python，装不了 B 站依赖
+            echo         [X] 本机没有 Python，装不了 B 站依赖
             echo             去 https://www.python.org/ 装一个，再重跑本脚本
         )
     )
 ) else (
     echo.
-    echo         [!] 本机没有 dsh-bili-subagent 的 mcp_server.py
+    echo         [X] 本机没有 dsh-bili-subagent 的 mcp_server.py
     echo             所以 B站那 30 个工具装不了，其余 7 个照常可用。
     echo             想用 B 站工具：先在 Windows 上装 DSH 并启用 dsh-bili-subagent。
 )
@@ -243,7 +241,7 @@ if "%CUA_CORE%"=="1" (
         call npm install --no-audit --no-fund --registry=https://registry.npmmirror.com
         if errorlevel 1 (
             popd
-            echo         [!] 装失败。不影响 razor / promptzh，只是没有 cua 那 11 个工具。
+            echo         [X] 装失败。不影响 razor / promptzh，只是没有 cua 那 11 个工具。
             echo             原因多半是网络，或 Node 版本太老。可以稍后手动跑：
             echo                 cd /d "%REPO%"
             echo                 npm install
@@ -266,11 +264,9 @@ echo         跳过（仓库里没有扩展文件）
 goto :ext_done
 
 :do_ext
-chcp 65001 >nul 2>nul
-node "%REPO%\install.mjs" --to-extension
-chcp 936 >nul 2>nul
+node "%REPO%\install.mjs" --to-extension --ascii
 if errorlevel 1 (
-    echo         [!] 扩展安装失败
+    echo         [X] 扩展安装失败
 )
 :ext_done
 
@@ -295,7 +291,7 @@ if exist "%REPO%\pi-ui\pi-ui.mjs" (
 
     xcopy /E /I /Y /Q "%REPO%\pi-ui" "!PVDEST!" >nul 2>nul
     if errorlevel 1 (
-        echo         [!] 复制 pi-ui 失败
+        echo         [X] 复制 pi-ui 失败
     ) else (
         echo         pi-ui 已装到 !PVDEST!
 
@@ -310,11 +306,11 @@ if exist "%REPO%\pi-ui\pi-ui.mjs" (
                 echo         launcher: !NPM_PREFIX!\pi-ui.cmd
                 echo         现在任意目录敲  pi-ui  就能用新界面
             ) else (
-                echo         [!] 没找到 npm 全局目录，手动跑：
+                echo         [X] 没找到 npm 全局目录，手动跑：
                 echo             node "!PVDEST!\pi-ui.mjs"
             )
         ) else (
-            echo         [!] npm 不在 PATH，没装 launcher。手动跑：
+            echo         [X] npm 不在 PATH，没装 launcher。手动跑：
             echo             node "!PVDEST!\pi-ui.mjs"
         )
     )
@@ -349,6 +345,23 @@ echo         仅这一次 / 本会话全部允许 / 拒绝
 echo.
 echo      敲 /reload 让新扩展生效。没有那 11 个 cua_* 工具，
 echo      说明 npm install 没成功——重跑本脚本即可。
+echo.
+echo    ● 网页抓取（firecrawl）
+echo.
+echo      装完就有 2 个不要 key 的工具：
+echo         firecrawl_scrape   抓单页转成干净标记文本
+echo         firecrawl_search   搜索，结果直接带正文
+echo.
+echo      每天有按 IP 的免费额度，够试用。觉得不够就去
+echo      https://firecrawl.dev 拿个免费 key（送 1000 credits），
+echo      设环境变量 FIRECRAWL_API_KEY 后重开 Pi，
+echo      就会多出 map / crawl 两个整站工具。
+echo.
+echo      想自托管（不把网页数据交给第三方）：
+echo      设 FIRECRAWL_API_URL 指到自己那套就行。
+echo.
+echo      注意：firecrawl 抓的是公网内容，别拿它去碰
+echo      需要登录的后台，它没有你的登录态。
 echo.
 echo    如果 /bilibili 没出现，在 Pi 里输入 /reload 再试。
 echo.

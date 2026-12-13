@@ -22,8 +22,9 @@ import path from 'node:path'
 import { HOME, PROFILES, findRazorPreset, discoverAll, summarize } from './lib/discover.mjs'
 import { loadRules, compose, SCENES } from './lib/promptzh.mjs'
 import { loadCua, createCuaTools } from './lib/cua.mjs'
+import { createFirecrawlTools, describeFirecrawl } from './lib/firecrawl.mjs'
 
-const SERVER_INFO = { name: 'dsh-bridge', version: '1.2.0' }
+const SERVER_INFO = { name: 'dsh-bridge', version: '1.7.0' }
 const PROTOCOL_VERSION = '2024-11-05'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -223,6 +224,22 @@ const TOOLS = [
   },
 ]
 
+// ─────────────────────────────────────────────────────────────────────────────
+// firecrawl（网页抓取）
+//   和 cua 不同，这块不需要原生模块，永远可用 —— 但是免 key 只开
+//   scrape / search，map / crawl 得有 key 才出现（没 key 必然 401）。
+// ─────────────────────────────────────────────────────────────────────────────
+
+for (const t of createFirecrawlTools()) {
+  TOOLS.push({
+    name: t.name,
+    description: t.description,
+    inputSchema: t.inputSchema,
+    annotations: t.annotations,
+    run: t.run,
+  })
+}
+
 const TOOL_MAP = new Map(TOOLS.map((t) => [t.name, t]))
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -369,4 +386,5 @@ process.stdin.on('data', (chunk) => {
 
 process.stdin.on('end', () => process.exit(0))
 
-process.stderr.write(`dsh-bridge ready | ${summarize(discoverAll())}\n`)
+const fc = describeFirecrawl()
+process.stderr.write(`dsh-bridge ready | ${summarize(discoverAll())} | firecrawl=${fc.tools}\n`)

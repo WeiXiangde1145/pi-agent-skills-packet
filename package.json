@@ -1,6 +1,6 @@
 {
   "name": "pi-dsh-bridge",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Model Context Protocol bridge that gives Pi the razor preset, the dsh-prompt-zh Chinese-thinking rules and dsh-cua Windows desktop control (screenshot / mouse / keyboard), from DeepSeek Harness, plus one-command wiring for dsh-free-search and dsh-bili-subagent, a Bilibili QR-login extension, a cua safety guard extension, and pi-ui.",
   "type": "module",
   "bin": {
