@@ -24,6 +24,8 @@ const argv = new Set(process.argv.slice(2))
 const WRITE = argv.has('--write')
 const TO_PI = argv.has('--to-pi')
 const TO_EXT = argv.has('--to-extension') || argv.has('--to-ext')
+// 只装扩展时别把探测和配置再打一遍 —— install.bat 已经打过一次了
+const ONLY_EXT = TO_EXT && !WRITE && !TO_PI
 
 const found = discoverAll()
 
@@ -113,8 +115,10 @@ servers['dsh-bridge'] = {
 const config = { $schema: 'https://pi.dev/schemas/mcp.schema.json', mcpServers: servers }
 const text = JSON.stringify(config, null, 2) + '\n'
 
-console.log(`\n生成的配置（${Object.keys(servers).length} 个 server）：\n`)
-console.log(text)
+if (!ONLY_EXT) {
+  console.log(`\n生成的配置（${Object.keys(servers).length} 个 server）：\n`)
+  console.log(text)
+}
 
 if (!WRITE && !TO_EXT) {
   console.log('加 --write 写入 ./mcp.json，再加 --to-pi 同时装到 ~/.pi/agent/mcp.json')

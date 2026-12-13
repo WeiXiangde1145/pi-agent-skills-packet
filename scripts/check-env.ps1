@@ -35,6 +35,23 @@ if (Test-Path $cred) { Emit 'BILI_CRED' '1' } else { Emit 'BILI_CRED' '0' }
 $node = Get-Command node -ErrorAction SilentlyContinue
 if ($node) { Emit 'NODE_OK' '1' } else { Emit 'NODE_OK' '0' }
 
+# cua 依赖：koffi 是原生模块，装没装得看 node_modules 里有没有实物。
+# 只看包目录不够，koffi 还要有编译好的 .node 才算真能跑。
+# $PSScriptRoot 在某些调用方式下是空的，用脚本路径兜一层。
+$selfPath = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+$repo = Split-Path -Parent $selfPath
+if (-not $repo) { $repo = (Get-Location).Path }
+$koffi = Join-Path $repo 'node_modules\koffi'
+$jpeg  = Join-Path $repo 'node_modules\jpeg-js'
+if ((Test-Path $koffi) -and (Test-Path $jpeg)) {
+    $native = Get-ChildItem -Path $koffi -Filter '*.node' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($native) { Emit 'CUA_DEPS' '1' } else { Emit 'CUA_DEPS' '0' }
+} else {
+    Emit 'CUA_DEPS' '0'
+}
+$cuaCore = Join-Path $repo 'vendor\dsh-cua\core.cjs'
+if (Test-Path $cuaCore) { Emit 'CUA_CORE' '1' } else { Emit 'CUA_CORE' '0' }
+
 $pySys = Get-Command python -ErrorAction SilentlyContinue
 if (-not $pySys) { $pySys = Get-Command py -ErrorAction SilentlyContinue }
 if ($pySys) {

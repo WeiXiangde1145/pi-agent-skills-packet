@@ -68,13 +68,18 @@ dsh-free-search/package.json
 它会依次做这些事：
 
 ```
-[1/6] 检查 Node.js
-[2/6] 找正在运行的 Pi 进程 —— 拿它的真实路径
-[3/6] 关掉 Pi（跑着会覆盖 mcp.json；未保存的对话会丢，属正常）
-[4/6] 探测环境：node / bili 的 Python / 已有配置
-[5/6] 注入 MCP 配置，缺 B 站依赖就补装
-[6/6] 装 /bilibili 扩展
+[1/8] 检查 Node.js
+[2/8] 找正在运行的 Pi 进程 —— 拿它的真实路径
+[3/8] 关掉 Pi（跑着会覆盖 mcp.json；未保存的对话会丢，属正常）
+[4/8] 探测环境：node / bili 的 Python / cua 依赖 / 已有配置
+[5/8] 注入 MCP 配置，缺 B 站依赖就补装
+[6/8] 装 cua 依赖（koffi / jpeg-js），已经装过就跳过
+[7/8] 装 Pi 扩展：/bilibili + cua 安全闸
+[8/8] 装 pi-ui 界面
 ```
+
+**全部装完敲 `pi-ui` 就有 48 个工具**（含 cua 的 11 个）。第 6 步失败不算装坏——
+cua 整块跳过，razor / promptzh / freesearch / bili 照常，重跑一次本脚本即可补上。
 
 **为什么要求先启动 Pi**：同一台机器可能装了多个 Pi（npm 全局、pnpm、绿色版）。只有看正在跑的那个进程，才知道你现在用的到底是哪个，不至于把配置写到另一个上去。
 

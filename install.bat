@@ -1,21 +1,21 @@
 @echo off
 chcp 65001 >nul 2>nul
 setlocal enabledelayedexpansion
-title pi-dsh-bridge - å®‰è£…
+title pi-dsh-bridge - °²×°
 
 REM ===========================================================================
-REM  install.bat -- æŠŠ pi-dsh-bridge è£…è¿›æœ¬æœºçš„ Pi
+REM  install.bat -- °Ñ pi-dsh-bridge ×°½ø±¾»úµÄ Pi
 REM
-REM  æµç¨‹ï¼š
-REM    1. æ‰¾æ­£åœ¨è¿è¡Œçš„ Pi è¿›ç¨‹ï¼ˆå¿…é¡»å…ˆåœ¨è·‘ï¼Œå¦åˆ™ä¸çŸ¥é“ä½ ç”¨çš„æ˜¯å“ªä¸ª Piï¼‰
-REM    2. è®°ä¸‹å®ƒçš„è·¯å¾„ï¼Œç„¶åŽæŠŠå®ƒå…³æŽ‰ï¼ˆä¸å…³çš„è¯å®ƒä¼šä¸€è¾¹è·‘ä¸€è¾¹è¦†ç›– mcp.jsonï¼‰
-REM    3. æŽ¢æµ‹æœ¬æœºçŽ¯å¢ƒï¼ˆnode / bili çš„ Python / å·²æœ‰é…ç½®ï¼‰
-REM    4. æ³¨å…¥ MCP é…ç½® + è¡¥ä¾èµ– + è£… /bilibili æ‰©å±•
-REM    5. è®©ä½ é‡æ–°å¯åŠ¨ Pi éªŒè¯
+REM  Á÷³Ì£º
+REM    1. ÕÒÕýÔÚÔËÐÐµÄ Pi ½ø³Ì£¨±ØÐëÏÈÔÚÅÜ£¬·ñÔò²»ÖªµÀÄãÓÃµÄÊÇÄÄ¸ö Pi£©
+REM    2. ¼ÇÏÂËüµÄÂ·¾¶£¬È»ºó°ÑËü¹Øµô£¨²»¹ØµÄ»°Ëü»áÒ»±ßÅÜÒ»±ß¸²¸Ç mcp.json£©
+REM    3. Ì½²â±¾»ú»·¾³£¨node / bili µÄ Python / ÒÑÓÐÅäÖÃ£©
+REM    4. ×¢Èë MCP ÅäÖÃ + ²¹ÒÀÀµ + ×° /bilibili À©Õ¹
+REM    5. ÈÃÄãÖØÐÂÆô¶¯ Pi ÑéÖ¤
 REM
-REM  ä¸ºä»€ä¹ˆè¦å…ˆå¯åŠ¨ Piï¼š
-REM    åŒä¸€å°æœºå™¨å¯èƒ½è£…äº†å¤šä¸ª Piï¼ˆnpm å…¨å±€ã€pnpmã€ç»¿è‰²ç‰ˆï¼‰ã€‚åªæœ‰çœ‹æ­£åœ¨è·‘çš„
-REM    é‚£ä¸ªè¿›ç¨‹ï¼Œæ‰çŸ¥é“"ä½ çŽ°åœ¨ç”¨çš„åˆ°åº•æ˜¯å“ªä¸ª"ï¼Œä¸è‡³äºŽæŠŠé…ç½®å†™åˆ°å¦ä¸€ä¸ªä¸ŠåŽ»ã€‚
+REM  ÎªÊ²Ã´ÒªÏÈÆô¶¯ Pi£º
+REM    Í¬Ò»Ì¨»úÆ÷¿ÉÄÜ×°ÁË¶à¸ö Pi£¨npm È«¾Ö¡¢pnpm¡¢ÂÌÉ«°æ£©¡£Ö»ÓÐ¿´ÕýÔÚÅÜµÄ
+REM    ÄÇ¸ö½ø³Ì£¬²ÅÖªµÀ"ÄãÏÖÔÚÓÃµÄµ½µ×ÊÇÄÄ¸ö"£¬²»ÖÁÓÚ°ÑÅäÖÃÐ´µ½ÁíÒ»¸öÉÏÈ¥¡£
 REM ===========================================================================
 
 set "REPO=%~dp0"
@@ -28,42 +28,42 @@ set "PS_FLAGS=-NoProfile -ExecutionPolicy Bypass -File"
 
 echo.
 echo  ============================================================
-echo    pi-dsh-bridge  å®‰è£…
-echo    æŠŠ DSH çš„èƒ½åŠ›æŽ¥è¿› Pi
+echo    pi-dsh-bridge  °²×°
+echo    °Ñ DSH µÄÄÜÁ¦½Ó½ø Pi
 echo  ============================================================
 echo.
 
-REM â”€â”€â”€ 0. ä½ç½®è‡ªæ£€ â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+REM ©¤©¤©¤ 0. Î»ÖÃ×Ô¼ì ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
 if not exist "%REPO%\install.mjs" (
-    echo   [X] å½“å‰ç›®å½•é‡Œæ²¡æœ‰ install.mjs
+    echo   [X] µ±Ç°Ä¿Â¼ÀïÃ»ÓÐ install.mjs
     echo.
-    echo       è¯·æŠŠ install.bat æ”¾è¿› pi-dsh-bridge ä»“åº“ç›®å½•ï¼Œå’Œ install.mjs åŒçº§ã€‚
-    echo       å½“å‰ç›®å½•: %REPO%
+    echo       Çë°Ñ install.bat ·Å½ø pi-dsh-bridge ²Ö¿âÄ¿Â¼£¬ºÍ install.mjs Í¬¼¶¡£
+    echo       µ±Ç°Ä¿Â¼: %REPO%
     echo.
     goto :fail
 )
 if not exist "%REPO%\extension\bilibili.ts" (
-    echo   [!] æ²¡æ‰¾åˆ° extension\bilibili.tsï¼Œ/bilibili æ‰©å±•å°†è·³è¿‡
+    echo   [!] Ã»ÕÒµ½ extension\bilibili.ts£¬/bilibili À©Õ¹½«Ìø¹ý
     echo.
 )
 
-REM â”€â”€â”€ 1. Node â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+REM ©¤©¤©¤ 1. Node ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
 where node >nul 2>nul
 if errorlevel 1 (
-    echo   [X] æ²¡æ£€æµ‹åˆ° Node.js
+    echo   [X] Ã»¼ì²âµ½ Node.js
     echo.
-    echo       åŽ» https://nodejs.org/ è£… LTS ç‰ˆï¼ˆè¦ 18 ä»¥ä¸Šï¼‰ï¼Œè£…å®Œé‡å¼€è¿™ä¸ªçª—å£ã€‚
+    echo       È¥ https://nodejs.org/ ×° LTS °æ£¨Òª 18 ÒÔÉÏ£©£¬×°ÍêÖØ¿ªÕâ¸ö´°¿Ú¡£
     echo.
     goto :fail
 )
 for /f "delims=" %%v in ('node --version 2^>nul') do set "NODEVER=%%v"
-echo   [1/7] Node.js !NODEVER!                       OK
+echo   [1/8] Node.js !NODEVER!                       OK
 
-REM â”€â”€â”€ 2. æ‰¾ Pi è¿›ç¨‹ â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-echo   [2/7] æŸ¥æ‰¾æ­£åœ¨è¿è¡Œçš„ Pi ...
+REM ©¤©¤©¤ 2. ÕÒ Pi ½ø³Ì ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+echo   [2/8] ²éÕÒÕýÔÚÔËÐÐµÄ Pi ...
 
 if not exist "%REPO%\scripts\find-pi.ps1" (
-    echo         [X] ç¼ºå°‘ scripts\find-pi.ps1
+    echo         [X] È±ÉÙ scripts\find-pi.ps1
     goto :fail
 )
 
@@ -81,19 +81,19 @@ for /f "usebackq tokens=1,* delims==" %%a in ("%TMP_PI%") do (
 if not defined PI_PID (
     echo.
     echo   ============================================================
-    echo    [!] æ²¡æ£€æµ‹åˆ°æ­£åœ¨è¿è¡Œçš„ Pi
+    echo    [!] Ã»¼ì²âµ½ÕýÔÚÔËÐÐµÄ Pi
     echo   ============================================================
     echo.
-    echo    è¿™ä¸ªè„šæœ¬è¦å…ˆçœ‹åˆ° Pi åœ¨è·‘ï¼Œæ‰çŸ¥é“ä½ ç”¨çš„æ˜¯å“ªä¸ª Piã€é…ç½®è¯¥å¾€å“ªå†™ã€‚
+    echo    Õâ¸ö½Å±¾ÒªÏÈ¿´µ½ Pi ÔÚÅÜ£¬²ÅÖªµÀÄãÓÃµÄÊÇÄÄ¸ö Pi¡¢ÅäÖÃ¸ÃÍùÄÄÐ´¡£
     echo.
-    echo    è¯·è¿™æ ·åšï¼š
+    echo    ÇëÕâÑù×ö£º
     echo.
-    echo      1. æ‰“å¼€ç»ˆç«¯ï¼ˆcmd æˆ– PowerShell éƒ½è¡Œï¼‰
-    echo      2. è¾“å…¥  pi  å›žè½¦ï¼Œè¿›åˆ° Pi ç•Œé¢é‡Œ
-    echo      3. ä»€ä¹ˆéƒ½ä¸ç”¨åšï¼Œè®©å®ƒå¼€ç€
-    echo      4. å›žæ¥å†åŒå‡»è¿è¡Œæœ¬è„šæœ¬
+    echo      1. ´ò¿ªÖÕ¶Ë£¨cmd »ò PowerShell ¶¼ÐÐ£©
+    echo      2. ÊäÈë  pi  »Ø³µ£¬½øµ½ Pi ½çÃæÀï
+    echo      3. Ê²Ã´¶¼²»ÓÃ×ö£¬ÈÃËü¿ª×Å
+    echo      4. »ØÀ´ÔÙË«»÷ÔËÐÐ±¾½Å±¾
     echo.
-    echo    è„šæœ¬ä¼šè‡ªå·±æŠŠ Pi å…³æŽ‰å†è£…ï¼Œä½ ä¸ç”¨æ‰‹åŠ¨é€€ã€‚
+    echo    ½Å±¾»á×Ô¼º°Ñ Pi ¹ØµôÔÙ×°£¬Äã²»ÓÃÊÖ¶¯ÍË¡£
     echo.
     del "%TMP_PI%" >nul 2>nul
     goto :fail
@@ -104,33 +104,33 @@ if defined PI_EXE echo         EXE: !PI_EXE!
 if defined PI_CMD echo         CMD: !PI_CMD!
 echo.
 
-REM â”€â”€â”€ 3. å…³æŽ‰ Pi â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-echo   [3/7] å…³é—­ Pi è¿›ç¨‹ï¼ˆå®ƒè·‘ç€ä¼šè¦†ç›–é…ç½®æ–‡ä»¶ï¼‰
-echo         æ³¨æ„ï¼šæœªä¿å­˜çš„å¯¹è¯ä¼šä¸¢ï¼Œè¿™æ˜¯æ­£å¸¸çŽ°è±¡
+REM ©¤©¤©¤ 3. ¹Øµô Pi ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+echo   [3/8] ¹Ø±Õ Pi ½ø³Ì£¨ËüÅÜ×Å»á¸²¸ÇÅäÖÃÎÄ¼þ£©
+echo         ×¢Òâ£ºÎ´±£´æµÄ¶Ô»°»á¶ª£¬ÕâÊÇÕý³£ÏÖÏó
 
-REM å¿…é¡»å¸¦ /Tï¼šPi ä¼šæŠŠ MCP server ä½œä¸ºå­è¿›ç¨‹æ‹‰èµ·æ¥ï¼ˆnode server.mjsã€
-REM python mcp_server.pyï¼‰ã€‚Windows ä¸Šçˆ¶è¿›ç¨‹è¢«å¼ºæ€ï¼Œå­è¿›ç¨‹ä¸ä¼šè‡ªå·±é€€ï¼Œ
-REM ä¼šå˜æˆå­¤å„¿è¿›ç¨‹ç»§ç»­å ç€å‡­è¯æ–‡ä»¶å’Œç«¯å£ã€‚åŠ  /T è¿žæ•´æ£µæ ‘ä¸€èµ·æ”¶ã€‚
+REM ±ØÐë´ø /T£ºPi »á°Ñ MCP server ×÷Îª×Ó½ø³ÌÀ­ÆðÀ´£¨node server.mjs¡¢
+REM python mcp_server.py£©¡£Windows ÉÏ¸¸½ø³Ì±»Ç¿É±£¬×Ó½ø³Ì²»»á×Ô¼ºÍË£¬
+REM »á±ä³É¹Â¶ù½ø³Ì¼ÌÐøÕ¼×ÅÆ¾Ö¤ÎÄ¼þºÍ¶Ë¿Ú¡£¼Ó /T Á¬Õû¿ÃÊ÷Ò»ÆðÊÕ¡£
 taskkill /PID !PI_PID! /T /F >nul 2>nul
 if errorlevel 1 (
     echo.
-    echo         [!] å…³é—­å¤±è´¥ï¼Œå¯èƒ½æƒé™ä¸å¤Ÿï¼Œæˆ–è€…å®ƒå·²ç»è‡ªå·±é€€äº†ã€‚
-    echo             è¯·æ‰‹åŠ¨å…³æŽ‰ Pi å†é‡è·‘æœ¬è„šæœ¬ã€‚
+    echo         [!] ¹Ø±ÕÊ§°Ü£¬¿ÉÄÜÈ¨ÏÞ²»¹»£¬»òÕßËüÒÑ¾­×Ô¼ºÍËÁË¡£
+    echo             ÇëÊÖ¶¯¹Øµô Pi ÔÙÖØÅÜ±¾½Å±¾¡£
     echo.
     del "%TMP_PI%" >nul 2>nul
     goto :fail
 )
 
-REM ç»™å®ƒä¸€ç‚¹æ—¶é—´é‡Šæ”¾æ–‡ä»¶å¥æŸ„
+REM ¸øËüÒ»µãÊ±¼äÊÍ·ÅÎÄ¼þ¾ä±ú
 timeout /t 2 /nobreak >nul
-echo         å·²å…³é—­ï¼ˆå«å®ƒæ‹‰èµ·çš„ MCP å­è¿›ç¨‹ï¼‰        OK
+echo         ÒÑ¹Ø±Õ£¨º¬ËüÀ­ÆðµÄ MCP ×Ó½ø³Ì£©        OK
 echo.
 
-REM â”€â”€â”€ 4. æŽ¢æµ‹çŽ¯å¢ƒ â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-echo   [4/7] æŽ¢æµ‹æœ¬æœºçŽ¯å¢ƒ
+REM ©¤©¤©¤ 4. Ì½²â»·¾³ ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+echo   [4/8] Ì½²â±¾»ú»·¾³
 
 if not exist "%REPO%\scripts\check-env.ps1" (
-    echo         [X] ç¼ºå°‘ scripts\check-env.ps1
+    echo         [X] È±ÉÙ scripts\check-env.ps1
     goto :fail
 )
 
@@ -144,6 +144,8 @@ set "BILI_MCP="
 set "BILI_CRED="
 set "PY_OK="
 set "PY_VER="
+set "CUA_DEPS="
+set "CUA_CORE="
 for /f "usebackq tokens=1,* delims==" %%a in ("%TMP_ENV%") do (
     if /i "%%a"=="PI_CMD"       set "PI_CMD_PATH=%%b"
     if /i "%%a"=="AGENT_DIR"    set "AGENT_DIR=%%b"
@@ -153,89 +155,127 @@ for /f "usebackq tokens=1,* delims==" %%a in ("%TMP_ENV%") do (
     if /i "%%a"=="BILI_CRED"    set "BILI_CRED=%%b"
     if /i "%%a"=="PY_OK"        set "PY_OK=%%b"
     if /i "%%a"=="PY_VER"       set "PY_VER=%%b"
+    if /i "%%a"=="CUA_DEPS"     set "CUA_DEPS=%%b"
+    if /i "%%a"=="CUA_CORE"     set "CUA_CORE=%%b"
 )
 
-if defined PI_CMD_PATH (echo         pi å‘½ä»¤:  !PI_CMD_PATH!) else (echo         pi å‘½ä»¤:  æœªåœ¨ PATH é‡Œæ‰¾åˆ°)
-if defined AGENT_DIR    echo         é…ç½®ç›®å½•: !AGENT_DIR!
-if "%AGENT_EXISTS%"=="1" (echo         .pi ç›®å½•: å·²å­˜åœ¨) else (echo         .pi ç›®å½•: å¾…åˆ›å»º)
+if defined PI_CMD_PATH (echo         pi ÃüÁî:  !PI_CMD_PATH!) else (echo         pi ÃüÁî:  Î´ÔÚ PATH ÀïÕÒµ½)
+if defined AGENT_DIR    echo         ÅäÖÃÄ¿Â¼: !AGENT_DIR!
+if "%AGENT_EXISTS%"=="1" (echo         .pi Ä¿Â¼: ÒÑ´æÔÚ) else (echo         .pi Ä¿Â¼: ´ý´´½¨)
 
 if defined BILI_MCP (
-    echo         Bç«™ç»„ä»¶: !BILI_MCP!
+    echo         BÕ¾×é¼þ: !BILI_MCP!
 ) else (
-    echo         Bç«™ç»„ä»¶: æœªæ‰¾åˆ°ï¼ˆdsh-bili-subagent ä¸åœ¨æœ¬æœºï¼‰
+    echo         BÕ¾×é¼þ: Î´ÕÒµ½£¨dsh-bili-subagent ²»ÔÚ±¾»ú£©
 )
 if defined BILI_PY (
-    echo         Bç«™çŽ¯å¢ƒ: !BILI_PY!
+    echo         BÕ¾»·¾³: !BILI_PY!
 ) else (
-    echo         Bç«™çŽ¯å¢ƒ: æœªæ‰¾åˆ°ï¼ˆ.venv ä¸å­˜åœ¨ï¼‰
+    echo         BÕ¾»·¾³: Î´ÕÒµ½£¨.venv ²»´æÔÚ£©
 )
-if "%BILI_CRED%"=="1" (echo         Bç«™ç™»å½•: å·²ç™»å½•) else (echo         Bç«™ç™»å½•: æœªç™»å½•)
+if "%BILI_CRED%"=="1" (echo         BÕ¾µÇÂ¼: ÒÑµÇÂ¼) else (echo         BÕ¾µÇÂ¼: Î´µÇÂ¼)
+if "%CUA_CORE%"=="1" (
+    if "%CUA_DEPS%"=="1" (
+        echo         ×ÀÃæ²Ù×÷: ÒÀÀµÒÑ×°£¨11 ¸ö cua_* ¹¤¾ß¿ÉÓÃ£©
+    ) else (
+        echo         ×ÀÃæ²Ù×÷: ´ý×° koffi / jpeg-js
+    )
+) else (
+    echo         ×ÀÃæ²Ù×÷: Ìø¹ý£¨²Ö¿âÀïÃ»ÓÐ vendor\dsh-cua£©
+)
 echo.
 
-REM â”€â”€â”€ 5. æ³¨å…¥ MCP é…ç½® â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-echo   [5/7] æ³¨å…¥ MCP é…ç½®
+REM ©¤©¤©¤ 5. ×¢Èë MCP ÅäÖÃ ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+echo   [5/8] ×¢Èë MCP ÅäÖÃ
 
 node "%REPO%\install.mjs" --write --to-pi
 if errorlevel 1 (
     echo.
-    echo         [X] æ³¨å…¥å¤±è´¥ï¼Œçœ‹ä¸Šé¢çš„æŠ¥é”™
+    echo         [X] ×¢ÈëÊ§°Ü£¬¿´ÉÏÃæµÄ±¨´í
     echo.
     goto :fail
 )
 
-REM â”€â”€â”€ 5.5 è¡¥ B ç«™ä¾èµ– â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+REM ©¤©¤©¤ 5.5 ²¹ B Õ¾ÒÀÀµ ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
 if defined BILI_MCP (
     if not defined BILI_PY (
         echo.
-        echo         æ£€æµ‹åˆ° mcp_server.py ä½†ç¼º .venvï¼Œæ­£åœ¨è¡¥è£… B ç«™ä¾èµ–...
+        echo         ¼ì²âµ½ mcp_server.py µ«È± .venv£¬ÕýÔÚ²¹×° B Õ¾ÒÀÀµ...
         if "%PY_OK%"=="1" (
-            echo         ç”¨ !PY_VER! å»ºè™šæ‹ŸçŽ¯å¢ƒ
-            REM python ä¸åœ¨ PATH æ—¶é€€å›ž py å¯åŠ¨å™¨
+            echo         ÓÃ !PY_VER! ½¨ÐéÄâ»·¾³
+            REM python ²»ÔÚ PATH Ê±ÍË»Ø py Æô¶¯Æ÷
             set "PYEXE=python"
             where python >nul 2>nul || set "PYEXE=py -3"
             !PYEXE! -m venv "%USERPROFILE%\.dsh\bili-duty\.venv"
             if errorlevel 1 (
-                echo         [!] å»ºè™šæ‹ŸçŽ¯å¢ƒå¤±è´¥ï¼ŒBç«™é‚£ç»„å·¥å…·ä¼šç”¨ä¸äº†
+                echo         [!] ½¨ÐéÄâ»·¾³Ê§°Ü£¬BÕ¾ÄÇ×é¹¤¾ß»áÓÃ²»ÁË
             ) else (
-                echo         æ­£åœ¨è£… bilibili-api-pythonï¼ˆå¯èƒ½è¦ä¸€ä¸¤åˆ†é’Ÿï¼‰
+                echo         ÕýÔÚ×° bilibili-api-python£¨¿ÉÄÜÒªÒ»Á½·ÖÖÓ£©
                 "%USERPROFILE%\.dsh\bili-duty\.venv\Scripts\python.exe" -m pip install --upgrade pip -i https://pypi.tuna.tsinghua.edu.cn/simple >nul 2>nul
                 "%USERPROFILE%\.dsh\bili-duty\.venv\Scripts\python.exe" -m pip install bilibili-api-python -i https://pypi.tuna.tsinghua.edu.cn/simple
                 if errorlevel 1 (
-                    echo         [!] è£…ä¾èµ–å¤±è´¥ï¼ŒBç«™é‚£ç»„å·¥å…·ä¼šç”¨ä¸äº†
+                    echo         [!] ×°ÒÀÀµÊ§°Ü£¬BÕ¾ÄÇ×é¹¤¾ß»áÓÃ²»ÁË
                 ) else (
-                    echo         Bç«™ä¾èµ–è£…å¥½äº†                      OK
+                    echo         BÕ¾ÒÀÀµ×°ºÃÁË                      OK
                 )
             )
         ) else (
-            echo         [!] æœ¬æœºæ²¡æœ‰ Pythonï¼Œè£…ä¸äº† B ç«™ä¾èµ–
-            echo             åŽ» https://www.python.org/ è£…ä¸€ä¸ªï¼Œå†é‡è·‘æœ¬è„šæœ¬
+            echo         [!] ±¾»úÃ»ÓÐ Python£¬×°²»ÁË B Õ¾ÒÀÀµ
+            echo             È¥ https://www.python.org/ ×°Ò»¸ö£¬ÔÙÖØÅÜ±¾½Å±¾
         )
     )
 ) else (
     echo.
-    echo         [!] æœ¬æœºæ²¡æœ‰ dsh-bili-subagent çš„ mcp_server.py
-    echo             æ‰€ä»¥ Bç«™é‚£ 30 ä¸ªå·¥å…·è£…ä¸äº†ï¼Œå…¶ä½™ 7 ä¸ªç…§å¸¸å¯ç”¨ã€‚
-    echo             æƒ³ç”¨ B ç«™å·¥å…·ï¼šå…ˆåœ¨ Windows ä¸Šè£… DSH å¹¶å¯ç”¨ dsh-bili-subagentã€‚
+    echo         [!] ±¾»úÃ»ÓÐ dsh-bili-subagent µÄ mcp_server.py
+    echo             ËùÒÔ BÕ¾ÄÇ 30 ¸ö¹¤¾ß×°²»ÁË£¬ÆäÓà 7 ¸öÕÕ³£¿ÉÓÃ¡£
+    echo             ÏëÓÃ B Õ¾¹¤¾ß£ºÏÈÔÚ Windows ÉÏ×° DSH ²¢ÆôÓÃ dsh-bili-subagent¡£
 )
 
-REM â”€â”€â”€ 6. è£… Pi æ‰©å±• â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-echo.
-echo   [6/7] å®‰è£… /bilibili æ‰©å±•
-
-if exist "%REPO%\extension\bilibili.ts" (
-    node "%REPO%\install.mjs" --to-extension
-    if errorlevel 1 (
-        echo         [!] æ‰©å±•å®‰è£…å¤±è´¥
+REM ©¤©¤©¤ 6. ×° cua ÒÀÀµ ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+REM koffi ÊÇÔ­ÉúÄ£¿é£¨Ö±µ÷ user32.dll£©£¬±ØÐë×°ÊµÎï£¬¹â¿½Ô´ÂëÅÜ²»ÆðÀ´¡£
+REM ×°²»ÉÏ²»ËãÊ§°Ü£ºcua Õû¿éÌø¹ý£¬razor / promptzh ÕÕ³£¡£
+if "%CUA_CORE%"=="1" (
+    if not "%CUA_DEPS%"=="1" (
+        echo.
+        echo   [6/8] ×°×ÀÃæ²Ù×÷ÒÀÀµ£¨koffi / jpeg-js£©
+        pushd "%REPO%"
+        call npm install --no-audit --no-fund --registry=https://registry.npmmirror.com
+        if errorlevel 1 (
+            popd
+            echo         [!] ×°Ê§°Ü¡£²»Ó°Ïì razor / promptzh£¬Ö»ÊÇÃ»ÓÐ cua ÄÇ 11 ¸ö¹¤¾ß¡£
+            echo             Ô­Òò¶à°ëÊÇÍøÂç£¬»ò Node °æ±¾Ì«ÀÏ¡£¿ÉÒÔÉÔºóÊÖ¶¯ÅÜ£º
+            echo                 cd /d "%REPO%"
+            echo                 npm install
+        ) else (
+            popd
+            echo         OK
+        )
     )
-) else (
-    echo         è·³è¿‡ï¼ˆä»“åº“é‡Œæ²¡æœ‰ extension\bilibili.tsï¼‰
 )
 
-REM â”€â”€â”€ 7. è£… pi-uiï¼ˆçœ‹å¾—è§æ€è€ƒå’Œå·¥å…·çš„ç•Œé¢ï¼‰â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+REM ©¤©¤©¤ 7. ×° Pi À©Õ¹ ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
 echo.
-echo   [7/7] å®‰è£… pi-ui ç•Œé¢
+echo   [7/8] °²×° Pi À©Õ¹£¨/bilibili + cua °²È«Õ¢£©
 
-REM æ¸…ç†ä¸Šä¸€ç‰ˆç•™ä¸‹çš„ pi-viewï¼ˆæ›¾ç»å«è¿™ä¸ªåå­—ï¼‰
+REM Ö»Òª extension\ ÏÂÓÐÈÎºÎ .ts ¾Íµ÷ --to-extension£º
+REM ËüÄÚ²¿»á·Ö±ð×° /bilibili£¨ÐèÒª login_helper.py ÅäÌ×£©ºÍ cua-guard¡£
+if exist "%REPO%\extension\bilibili.ts" goto :do_ext
+if exist "%REPO%\extension\cua-guard.ts" goto :do_ext
+echo         Ìø¹ý£¨²Ö¿âÀïÃ»ÓÐÀ©Õ¹ÎÄ¼þ£©
+goto :ext_done
+
+:do_ext
+node "%REPO%\install.mjs" --to-extension
+if errorlevel 1 (
+    echo         [!] À©Õ¹°²×°Ê§°Ü
+)
+:ext_done
+
+REM ©¤©¤©¤ 7. ×° pi-ui£¨¿´µÃ¼ûË¼¿¼ºÍ¹¤¾ßµÄ½çÃæ£©©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+echo.
+echo   [8/8] °²×° pi-ui ½çÃæ
+
+REM ÇåÀíÉÏÒ»°æÁôÏÂµÄ pi-view£¨Ôø¾­½ÐÕâ¸öÃû×Ö£©
 set "NPM_PREFIX_OLD="
 for /f "delims=" %%p in ('npm prefix -g 2^>nul') do set "NPM_PREFIX_OLD=%%p"
 if defined NPM_PREFIX_OLD (
@@ -252,11 +292,11 @@ if exist "%REPO%\pi-ui\pi-ui.mjs" (
 
     xcopy /E /I /Y /Q "%REPO%\pi-ui" "!PVDEST!" >nul 2>nul
     if errorlevel 1 (
-        echo         [!] å¤åˆ¶ pi-ui å¤±è´¥
+        echo         [!] ¸´ÖÆ pi-ui Ê§°Ü
     ) else (
-        echo         pi-ui å·²è£…åˆ° !PVDEST!
+        echo         pi-ui ÒÑ×°µ½ !PVDEST!
 
-        REM æŠŠå¯åŠ¨å™¨æ”¾è¿› npm å…¨å±€ binï¼Œè¿™æ ·ä»»ä½•ç›®å½•æ•² pi-ui éƒ½èƒ½ç”¨
+        REM °ÑÆô¶¯Æ÷·Å½ø npm È«¾Ö bin£¬ÕâÑùÈÎºÎÄ¿Â¼ÇÃ pi-ui ¶¼ÄÜÓÃ
         set "NPM_PREFIX="
         for /f "delims=" %%p in ('npm prefix -g 2^>nul') do set "NPM_PREFIX=%%p"
         if defined NPM_PREFIX (
@@ -265,41 +305,49 @@ if exist "%REPO%\pi-ui\pi-ui.mjs" (
                 >> "!NPM_PREFIX!\pi-ui.cmd" echo chcp 65001 ^>nul 2^>nul
                 >> "!NPM_PREFIX!\pi-ui.cmd" echo node "!PVDEST!\pi-ui.mjs" %%*
                 echo         launcher: !NPM_PREFIX!\pi-ui.cmd
-                echo         çŽ°åœ¨ä»»æ„ç›®å½•æ•²  pi-ui  å°±èƒ½ç”¨æ–°ç•Œé¢
+                echo         ÏÖÔÚÈÎÒâÄ¿Â¼ÇÃ  pi-ui  ¾ÍÄÜÓÃÐÂ½çÃæ
             ) else (
-                echo         [!] æ²¡æ‰¾åˆ° npm å…¨å±€ç›®å½•ï¼Œæ‰‹åŠ¨è·‘ï¼š
+                echo         [!] Ã»ÕÒµ½ npm È«¾ÖÄ¿Â¼£¬ÊÖ¶¯ÅÜ£º
                 echo             node "!PVDEST!\pi-ui.mjs"
             )
         ) else (
-            echo         [!] npm ä¸åœ¨ PATHï¼Œæ²¡è£… launcherã€‚æ‰‹åŠ¨è·‘ï¼š
+            echo         [!] npm ²»ÔÚ PATH£¬Ã»×° launcher¡£ÊÖ¶¯ÅÜ£º
             echo             node "!PVDEST!\pi-ui.mjs"
         )
     )
 ) else (
-    echo         è·³è¿‡ï¼ˆä»“åº“é‡Œæ²¡æœ‰ pi-ui\pi-ui.mjsï¼‰
+    echo         Ìø¹ý£¨²Ö¿âÀïÃ»ÓÐ pi-ui\pi-ui.mjs£©
 )
 
-REM â”€â”€â”€ å®Œæˆ â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+REM ©¤©¤©¤ Íê³É ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
 echo.
 echo  ============================================================
-echo    è£…å®Œäº†
+echo    ×°ÍêÁË
 echo  ============================================================
 echo.
-echo    â˜… pi-ui å’Œæ–°ç•Œé¢ â˜…
+echo    ¡ï pi-ui ºÍÐÂ½çÃæ ¡ï
 echo.
-echo      æ•² pi       = Pi è‡ªå·±çš„è€ç•Œé¢ï¼ˆè¿˜æ˜¯çœ‹ä¸æ¸…å®ƒåœ¨å¹²ä»€ä¹ˆï¼‰
-echo      æ•² pi-ui   = æ–°ç•Œé¢ï¼ˆæ€è€ƒè¿‡ç¨‹ã€å·¥å…·è°ƒç”¨ã€åœæ­¢åŽŸå› éƒ½çœ‹å¾—è§ï¼‰
+echo      ÇÃ pi       = Pi ×Ô¼ºµÄÀÏ½çÃæ£¨»¹ÊÇ¿´²»ÇåËüÔÚ¸ÉÊ²Ã´£©
+echo      ÇÃ pi-ui   = ÐÂ½çÃæ£¨Ë¼¿¼¹ý³Ì¡¢¹¤¾ßµ÷ÓÃ¡¢Í£Ö¹Ô­Òò¶¼¿´µÃ¼û£©
 echo.
-echo      æƒ³è®© pi ç›´æŽ¥å˜æˆæ–°ç•Œé¢ï¼Œåœ¨ PowerShell é‡Œæ‰§è¡Œä¸€æ¬¡ï¼š
+echo      ÏëÈÃ pi Ö±½Ó±ä³ÉÐÂ½çÃæ£¬ÔÚ PowerShell ÀïÖ´ÐÐÒ»´Î£º
 echo        Add-Content $PROFILE 'function pi { ^& pi-ui @args }'
-echo      ç„¶åŽé‡å¼€çª—å£ã€‚æƒ³é€€å›žå°±åˆ æŽ‰é‚£è¡Œã€‚
+echo      È»ºóÖØ¿ª´°¿Ú¡£ÏëÍË»Ø¾ÍÉ¾µôÄÇÐÐ¡£
 echo.
-echo    æŽ¥ä¸‹æ¥ï¼š
-echo      1. é‡æ–°æ‰“å¼€ç»ˆç«¯ï¼Œè¾“å…¥ pi-ui   ï¼ˆä¸æ˜¯ piï¼‰
-echo      2. åœ¨ç•Œé¢é‡Œè¾“å…¥  /mcp        ï¼ˆçœ‹ä¸‰ä¸ª server è¿žä¸Šæ²¡æœ‰ï¼‰
-echo      3. è¾“å…¥          /bilibili qr ï¼ˆæ‰«ç ç™»å½• B ç«™ï¼‰
+echo    ½ÓÏÂÀ´£º
+echo      1. ÖØÐÂ´ò¿ªÖÕ¶Ë£¬ÊäÈë pi-ui   £¨²»ÊÇ pi£©
+echo      2. ÔÚ½çÃæÀïÊäÈë  /mcp        £¨¿´Èý¸ö server Á¬ÉÏÃ»ÓÐ£©
+echo      3. ÊäÈë          /bilibili qr £¨É¨ÂëµÇÂ¼ B Õ¾£©
 echo.
-echo    å¦‚æžœ /bilibili æ²¡å‡ºçŽ°ï¼Œåœ¨ Pi é‡Œè¾“å…¥ /reload å†è¯•ã€‚
+echo    ¡ï ×ÀÃæ²Ù×÷£¨cua£©¡ï
+echo.
+echo      Ä£ÐÍÄÜ½ØÆÁ¡¢µãÊó±ê¡¢ÇÃ¼üÅÌÁË¡£µÚÒ»´Î¶¯ÊÖ»áµ¯´°ÎÊÄã£º
+echo         ½öÕâÒ»´Î / ±¾»á»°È«²¿ÔÊÐí / ¾Ü¾ø
+echo.
+echo      ÇÃ /reload ÈÃÐÂÀ©Õ¹ÉúÐ§¡£Ã»ÓÐÄÇ 11 ¸ö cua_* ¹¤¾ß£¬
+echo      ËµÃ÷ npm install Ã»³É¹¦¡ª¡ªÖØÅÜ±¾½Å±¾¼´¿É¡£
+echo.
+echo    Èç¹û /bilibili Ã»³öÏÖ£¬ÔÚ Pi ÀïÊäÈë /reload ÔÙÊÔ¡£
 echo.
 del "%TMP_PI%" >nul 2>nul
 del "%TMP_ENV%" >nul 2>nul
@@ -309,7 +357,7 @@ exit /b 0
 :fail
 echo.
 echo   ------------------------------------------------------------
-echo    å®‰è£…æ²¡æœ‰å®Œæˆï¼ŒæŒ‰ä¸Šé¢æç¤ºå¤„ç†åŽå†è·‘ä¸€æ¬¡ã€‚
+echo    °²×°Ã»ÓÐÍê³É£¬°´ÉÏÃæÌáÊ¾´¦ÀíºóÔÙÅÜÒ»´Î¡£
 echo   ------------------------------------------------------------
 echo.
 del "%TMP_PI%" >nul 2>nul
