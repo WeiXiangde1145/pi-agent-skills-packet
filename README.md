@@ -79,7 +79,7 @@ dsh-free-search/package.json
 [8/8] 装 pi-ui 界面
 ```
 
-**全部装完敲 `pi-ui` 就有 48 个工具**（含 cua 的 11 个）。第 6 步失败不算装坏——
+**全部装完敲 `pi-ui` 就有 50 个工具**（含 cua 的 11 个、firecrawl 的 2 个）。第 6 步失败不算装坏——
 cua 整块跳过，razor / promptzh / freesearch / bili 照常，重跑一次本脚本即可补上。
 
 **为什么要求先启动 Pi**：同一台机器可能装了多个 Pi（npm 全局、pnpm、绿色版）。只有看正在跑的那个进程，才知道你现在用的到底是哪个，不至于把配置写到另一个上去。
