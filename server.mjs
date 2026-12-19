@@ -25,7 +25,7 @@ import { loadCua, createCuaTools } from './lib/cua.mjs'
 import { createFirecrawlTools, describeFirecrawl } from './lib/firecrawl.mjs'
 import { createDownloadTools, describeDownload, DEFAULT_DIR, taskList } from './lib/download.mjs'
 
-const SERVER_INFO = { name: 'dsh-bridge', version: '1.8.0' }
+const SERVER_INFO = { name: 'dsh-bridge', version: '1.9.0' }
 const PROTOCOL_VERSION = '2024-11-05'
 
 // ─────────────────────────────────────────────────────────────────────────────

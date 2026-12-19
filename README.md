@@ -1,4 +1,4 @@
-# pi-dsh-bridge
+# pi-agent-skills-packet
 
 把 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）侧的几块能力接到 [Pi](https://github.com/earendil-works/pi) 上的 **MCP 桥**。
 
@@ -106,8 +106,8 @@ cua 整块跳过，razor / promptzh / freesearch / bili 照常，重跑一次本
 ### 第 1 步：克隆
 
 ```bash
-git clone https://github.com/WeiXiangde1145/pi-dsh-bridge.git
-cd pi-dsh-bridge
+git clone https://github.com/WeiXiangde1145/pi-agent-skills-packet.git
+cd pi-agent-skills-packet
 npm install          # 只有想要 cua 才需要
 ```
 

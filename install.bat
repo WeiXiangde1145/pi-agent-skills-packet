@@ -1,9 +1,9 @@
 @echo off
 setlocal enabledelayedexpansion
-title pi-dsh-bridge - 安装
+title pi-agent-skills-packet - 安装
 
 REM ===========================================================================
-REM  install.bat -- 把 pi-dsh-bridge 装进本机的 Pi
+REM  install.bat -- 把 pi-agent-skills-packet 装进本机的 Pi
 REM
 REM  流程：
 REM    1. 找正在运行的 Pi 进程（必须先在跑，否则不知道你用的是哪个 Pi）
@@ -27,7 +27,7 @@ set "PS_FLAGS=-NoProfile -ExecutionPolicy Bypass -File"
 
 echo.
 echo  ============================================================
-echo    pi-dsh-bridge  安装
+echo    pi-agent-skills-packet  安装
 echo    把 DSH 的能力接进 Pi
 echo  ============================================================
 echo.
@@ -36,7 +36,7 @@ REM --- 0. 位置自检 -----------------------------------------------------------
 if not exist "%REPO%\install.mjs" (
     echo   [X] 当前目录里没有 install.mjs
     echo.
-    echo       请把 install.bat 放进 pi-dsh-bridge 仓库目录，和 install.mjs 同级。
+    echo       请把 install.bat 放进 pi-agent-skills-packet 仓库目录，和 install.mjs 同级。
     echo       当前目录: %REPO%
     echo.
     goto :fail
