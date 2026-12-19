@@ -15,9 +15,10 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 | **cua（桌面操作）** | `dsh-cua`（已 vendor） | **本仓库 `server.mjs`** 直调 Win32 | 11 |
 | **firecrawl（网页抓取）** | [Firecrawl](https://firecrawl.dev) 官方 API | **本仓库 `server.mjs`** 走 HTTPS | 2（配 key 4） |
 
-除了这 50 个 MCP 工具，仓库里还有三样不走 MCP 的东西：
+除了这 50 个 MCP 工具，仓库里还有四样不走 MCP 的东西：
 
-- **`pi-ui`** —— 一个替代客户端，命令叫 `pi-ui`，用法和 `pi` 一样，让你看得见它在想什么、调什么工具（[下面](#pi-ui看得清它在干什么)）
+- **`pi-context-view` + `pi-md-render` 扩展包** —— 上下文占用可视化 + TUI 里渲染 Markdown / 代码 / 公式，装进 Pi 的 `packages`，见 [Pi 扩展包](#pi-扩展包pi-context-view--pi-md-render)
+- **`prompts/AGENTS.md` 提示词** —— 安装时复制到 `~/.pi/agent/AGENTS.md`，见 [AGENTS.md 提示词](#agentsmd-提示词)
 - **`/bilibili` 扩展** —— 扫码登录用，原因见 [MCP 和扩展，各管什么](#mcp-和扩展各管什么)
 - **`cua-guard` 扩展** —— 桌面操作的确认闸，**默认关**，需要时一句话打开，见 [cua：把鼠标交出去之前](#cua把鼠标交出去之前)
 
@@ -76,10 +77,10 @@ dsh-free-search/package.json
 [5/8] 注入 MCP 配置，缺 B 站依赖就补装
 [6/8] 装 cua 依赖（koffi / jpeg-js），已经装过就跳过
 [7/8] 装 Pi 扩展：/bilibili + cua 安全闸
-[8/8] 装 pi-ui 界面
+[8/8] 装 Pi 扩展包（pi-context-view + pi-md-render）与 AGENTS.md 提示词
 ```
 
-**全部装完敲 `pi-ui` 就有 50 个工具**（含 cua 的 11 个、firecrawl 的 2 个）。第 6 步失败不算装坏——
+**全部装完，`pi` 里就有 50 个工具**（含 cua 的 11 个、firecrawl 的 2 个）。第 6 步失败不算装坏——
 cua 整块跳过，razor / promptzh / freesearch / bili 照常，重跑一次本脚本即可补上。
 
 **为什么要求先启动 Pi**：同一台机器可能装了多个 Pi（npm 全局、pnpm、绿色版）。只有看正在跑的那个进程，才知道你现在用的到底是哪个，不至于把配置写到另一个上去。
@@ -192,6 +193,15 @@ node install.mjs --to-extension
 ```
 
 装到 `~/.pi/agent/extensions/pi-bili/`，Pi 里 `/reload` 生效。详见下面的 [Pi 扩展](#pi-扩展bilibili-扫码登录)。
+
+### 第 3.6 步：装界面扩展包与提示词（可选）
+
+```bash
+node install.mjs --to-packages   # pi-context-view + pi-md-render 写进 settings.json 的 packages
+node install.mjs --to-agents     # prompts/AGENTS.md 复制到 ~/.pi/agent/AGENTS.md
+```
+
+详见 [Pi 扩展包](#pi-扩展包pi-context-view--pi-md-render) 与 [AGENTS.md 提示词](#agentsmd-提示词)。
 
 ### 第 4 步：验证
 
@@ -451,69 +461,42 @@ $env:PI_CUA_GUARD="ask"     # PowerShell
 
 ---
 
-## pi-ui：看得清它在干什么
+## Pi 扩展包：pi-context-view + pi-md-render
 
-Pi 自己的 TUI 不告诉你四件事：它在不在想、想的是什么、在跑哪个工具、什么时候被停了。`pi-ui` 补的就是这个。
+原来的 `pi-ui`（一个自己渲染的替代客户端）不再随仓库走了 —— 界面增强交给两个现成的 Pi 扩展包，声明进 `~/.pi/agent/settings.json` 的 `packages`，Pi 启动时自己拉。
 
-**用法和 `pi` 完全一样**：
-
-```
-pi            → Pi 原生界面
-pi-ui         → 同一个 Pi，换成看得清的界面
-pi-ui --model xxx   参数照样透传
-```
-
-在哪个目录敲，就在哪个目录跑 —— 跟 `pi` 一样，`cwd` 直接继承，不改你的工作目录。
-
-> **它不是给 Pi 打的补丁。** 原理是起 `pi --mode rpc` 子进程、读它的事件流自己渲染。所以敲 `pi` 永远不会变成新界面，得敲 `pi-ui`。
+| 包 | 干什么 | 入口 |
+|---|---|---|
+| `pi-context-view` | 看上下文占用，以及那些藏起来的提示词 / 工具定义 / 扩展注入 | `src/index.ts` |
+| `pi-md-render` | TUI 里流式渲染 Markdown、代码块和数学公式（只影响显示，不进模型上下文） | `src/index.ts` |
 
 ### 装
 
-`install.bat` 的第 7 步会做。它把程序放到 `~/.pi/agent/pi-ui/`，再往 npm 全局 bin 里放一个 `pi-ui.cmd`，于是任何目录都能直接敲 `pi-ui`。
+`install.bat` 的第 8 步会做。手动装：
+
+```bash
+node install.mjs --to-packages
+```
+
+它只往 `settings.json` 的 `packages` 里**追加**，不覆盖你已经声明的别的包；旧文件先备份成 `.bak`。用 pi 原生命令也行：
+
+```bash
+pi install npm:pi-context-view npm:pi-md-render
+```
+
+装完在 Pi 里 `/reload`，或者重开。
+
+## AGENTS.md 提示词
+
+`install.bat` 的第 8 步顺带把仓库里的 `prompts/AGENTS.md` 复制到 `~/.pi/agent/AGENTS.md`（旧文件备份成 `AGENTS.md.bak`）。Pi 每个会话自动读它。
 
 手动装：
 
-```powershell
-xcopy /E /I /Y pi-ui "%USERPROFILE%\.pi\agent\pi-ui"
-# 然后在 npm 全局 bin（npm prefix -g）里建个 pi-ui.cmd：
-#   @echo off
-#   node "%USERPROFILE%\.pi\agent\pi-ui\pi-ui.mjs" %*
+```bash
+node install.mjs --to-agents
 ```
 
-### 长这样
-
-```
- / 思考中 12.4s        2 工具在跑 · 18.3k tok · $0.021 · think:medium
------------------------------------------------------------------------
-> 帮我看看这个仓库能不能接上 Pi
-  > 思考 8.2s                                    ← 想完自动折叠成一行
-看完了。purge 那 15 个工具确实没用……
-  + bash: grep -rn purge server.mjs  [ok 880ms]  ← 工具卡片，带耗时
-    server.mjs: 已无 purge 引用
-- 上下文已压缩：150k → 32k tokens
------------------------------------------------------------------------
->
-Enter 发送  Ctrl+C 中断  Esc 中断+清队列  Ctrl+T 折叠思考  Ctrl+Q 退出
-```
-
-### 快捷键
-
-| 键 | 作用 |
-|---|---|
-| `Enter` | 发送（正在跑时按 steer 插队） |
-| `Ctrl+C` | 正在跑 → 中断；空闲 → 退出 |
-| `Esc` | 清空排队再中断 |
-| `Ctrl+T` | 展开 / 收起全部思考块 |
-| `↑` `↓` `PgUp` `PgDn` | 滚动 |
-| `Ctrl+U` / `Ctrl+L` / `Ctrl+Q` | 清空输入 / 重绘 / 退出 |
-
-### 不用真 Pi 也能先看
-
-```
-pi-ui --mock
-```
-
-内置假事件流跑一遍，确认界面是你要的样子再上真机。
+想换成自己的提示词，改仓库里的 `prompts/AGENTS.md` 再跑一次即可。另外 `razor_export` / `promptzh_export` 这两个 MCP 工具也能直接往同一路径写，见 [第 5 步：开始用](#第-5-步开始用)。
 
 ## MCP 和扩展，各管什么
 

@@ -24,8 +24,12 @@ const argv = new Set(process.argv.slice(2))
 const WRITE = argv.has('--write')
 const TO_PI = argv.has('--to-pi')
 const TO_EXT = argv.has('--to-extension') || argv.has('--to-ext')
+// 装 Pi 扩展包（pi-context-view / pi-md-render）到 ~/.pi/agent/settings.json 的 packages
+const TO_PACKAGES = argv.has('--to-packages') || argv.has('--to-pkg')
+// 把仓库 prompts/AGENTS.md 复制到 ~/.pi/agent/AGENTS.md
+const TO_AGENTS = argv.has('--to-agents') || argv.has('--to-agents-md')
 // 只装扩展时别把探测和配置再打一遍 —— install.bat 已经打过一次了
-const ONLY_EXT = TO_EXT && !WRITE && !TO_PI
+const ONLY_EXT = (TO_EXT || TO_PACKAGES || TO_AGENTS) && !WRITE && !TO_PI
 /**
  * --ascii：让输出只含 ASCII。
  *
@@ -178,11 +182,15 @@ if (!ONLY_EXT) {
   say(text)
 }
 
-if (!WRITE && !TO_EXT) {
+if (!WRITE && !TO_EXT && !TO_PACKAGES && !TO_AGENTS) {
   say('加 --write 写入 ./mcp.json，再加 --to-pi 同时装到 ~/.pi/agent/mcp.json',
     'add --write to write ./mcp.json, add --to-pi to also install to ~/.pi/agent/mcp.json')
   say('加 --to-extension 安装 /bilibili 扩展（扫码登录）到 ~/.pi/agent/extensions/',
     'add --to-extension to install the /bilibili extension to ~/.pi/agent/extensions/')
+  say('加 --to-packages 把 pi-context-view / pi-md-render 装进 ~/.pi/agent/settings.json 的 packages',
+    'add --to-packages to install pi-context-view / pi-md-render into settings.json packages')
+  say('加 --to-agents 把 prompts/AGENTS.md 复制到 ~/.pi/agent/AGENTS.md',
+    'add --to-agents to copy prompts/AGENTS.md to ~/.pi/agent/AGENTS.md')
   process.exit(0)
 }
 
@@ -306,6 +314,68 @@ if (TO_EXT) {
       say('  注意：cua 本体没起来（见上面的提示），这个闸现在没东西可拦。',
       '  note: cua backend is not up, this gate has nothing to guard right now.')
     }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Pi 扩展包：pi-context-view + pi-md-render
+// ─────────────────────────────────────────────────────────────────────────────
+// 这两个包替代了原来随仓库走的 pi-ui：界面增强交给现成的 npm 包，
+// 声明进 settings.json 的 packages，Pi 启动时自己拉。
+const PI_PACKAGES = ['npm:pi-context-view', 'npm:pi-md-render']
+
+if (TO_PACKAGES) {
+  const target = path.join(HOME, '.pi', 'agent', 'settings.json')
+  mkdirSync(path.dirname(target), { recursive: true })
+
+  let settings = {}
+  if (existsSync(target)) {
+    writeFileSync(target + '.bak', readFileSync(target))
+    say(`已有设置备份到 ${target}.bak`, `backup of existing settings: ${target}.bak`)
+    try {
+      settings = JSON.parse(readFileSync(target, 'utf8'))
+    } catch {
+      say('  [!] settings.json 不是合法 JSON，将重写（旧文件在 .bak）',
+        '  [!] settings.json is not valid JSON, rewriting (backup in .bak)')
+      settings = {}
+    }
+  }
+
+  // packages 里既有字符串，也可能有对象形式 { source, ... }，两种都认。
+  const list = Array.isArray(settings.packages) ? settings.packages : []
+  const srcOf = (p) => (typeof p === 'string' ? p : p && typeof p === 'object' ? p.source : null)
+  const have = new Set(list.map(srcOf).filter(Boolean))
+
+  const added = PI_PACKAGES.filter((p) => !have.has(p))
+  const kept = PI_PACKAGES.filter((p) => have.has(p))
+
+  settings.packages = [...list, ...added]
+  writeFileSync(target, JSON.stringify(settings, null, 2) + '\n', 'utf8')
+
+  say(`\n已更新 ${target}`, `\nupdated ${target}`)
+  if (added.length) console.log(`  added: ${added.join(', ')}`)
+  if (kept.length) console.log(`  kept: ${kept.join(', ')}`)
+  say('  在 Pi 里跑 /reload，或重开 Pi 生效。', '  run /reload in Pi, or restart Pi.')
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AGENTS.md 提示词
+// ─────────────────────────────────────────────────────────────────────────────
+if (TO_AGENTS) {
+  const src = path.join(HERE, 'prompts', 'AGENTS.md')
+  const dest = path.join(HOME, '.pi', 'agent', 'AGENTS.md')
+
+  if (!existsSync(src)) {
+    say(`\n✗ 找不到提示词源文件：\n  ${src}`, `\n!! prompt source not found:\n  ${src}`)
+  } else {
+    mkdirSync(path.dirname(dest), { recursive: true })
+    if (existsSync(dest)) {
+      writeFileSync(dest + '.bak', readFileSync(dest))
+      say(`\n已有 AGENTS.md 备份到 ${dest}.bak`, `\nbackup of existing AGENTS.md: ${dest}.bak`)
+    }
+    copyFileSync(src, dest)
+    say(`已复制提示词到 ${dest}`, `copied prompt to ${dest}`)
+    say('  Pi 每个会话自动读它。', '  Pi reads it automatically every session.')
   }
 }
 

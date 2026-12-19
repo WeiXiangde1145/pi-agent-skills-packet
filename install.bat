@@ -270,52 +270,12 @@ if errorlevel 1 (
 )
 :ext_done
 
-REM --- 7. 装 pi-ui（看得见思考和工具的界面）-----------------------------
+REM --- 8. 装 Pi 扩展包与提示词 ------------------------------------------
 echo.
-echo   [8/8] 安装 pi-ui 界面
-
-REM 清理上一版留下的 pi-view（曾经叫这个名字）
-set "NPM_PREFIX_OLD="
-for /f "delims=" %%p in ('npm prefix -g 2^>nul') do set "NPM_PREFIX_OLD=%%p"
-if defined NPM_PREFIX_OLD (
-    if exist "!NPM_PREFIX_OLD!\pi-view.cmd" del /q "!NPM_PREFIX_OLD!\pi-view.cmd" >nul 2>nul
-    if exist "!NPM_PREFIX_OLD!\pi-view.bat" del /q "!NPM_PREFIX_OLD!\pi-view.bat" >nul 2>nul
-)
-if exist "%USERPROFILE%\.pi\agent\pi-view" (
-    rmdir /S /Q "%USERPROFILE%\.pi\agent\pi-view" >nul 2>nul
-)
-
-if exist "%REPO%\pi-ui\pi-ui.mjs" (
-    set "PVDEST=%USERPROFILE%\.pi\agent\pi-ui"
-    if not exist "!PVDEST!" mkdir "!PVDEST!"
-
-    xcopy /E /I /Y /Q "%REPO%\pi-ui" "!PVDEST!" >nul 2>nul
-    if errorlevel 1 (
-        echo         [X] 复制 pi-ui 失败
-    ) else (
-        echo         pi-ui 已装到 !PVDEST!
-
-        REM 把启动器放进 npm 全局 bin，这样任何目录敲 pi-ui 都能用
-        set "NPM_PREFIX="
-        for /f "delims=" %%p in ('npm prefix -g 2^>nul') do set "NPM_PREFIX=%%p"
-        if defined NPM_PREFIX (
-            if exist "!NPM_PREFIX!\" (
-                > "!NPM_PREFIX!\pi-ui.cmd" echo @echo off
-                >> "!NPM_PREFIX!\pi-ui.cmd" echo chcp 65001 ^>nul 2^>nul
-                >> "!NPM_PREFIX!\pi-ui.cmd" echo node "!PVDEST!\pi-ui.mjs" %%*
-                echo         launcher: !NPM_PREFIX!\pi-ui.cmd
-                echo         现在任意目录敲  pi-ui  就能用新界面
-            ) else (
-                echo         [X] 没找到 npm 全局目录，手动跑：
-                echo             node "!PVDEST!\pi-ui.mjs"
-            )
-        ) else (
-            echo         [X] npm 不在 PATH，没装 launcher。手动跑：
-            echo             node "!PVDEST!\pi-ui.mjs"
-        )
-    )
-) else (
-    echo         跳过（仓库里没有 pi-ui\pi-ui.mjs）
+echo   [8/8] 安装 Pi 扩展包（上下文视图 + Markdown 渲染）与 AGENTS.md 提示词
+node "%REPO%\install.mjs" --to-packages --to-agents --ascii
+if errorlevel 1 (
+    echo         [X] 扩展包 / 提示词安装失败
 )
 
 REM --- 完成 ------------------------------------------------------------------
@@ -324,17 +284,17 @@ echo  ============================================================
 echo    装完了
 echo  ============================================================
 echo.
-echo    ★ pi-ui 和新界面 ★
+echo    ★ 界面扩展 ★
 echo.
-echo      敲 pi       = Pi 自己的老界面（还是看不清它在干什么）
-echo      敲 pi-ui   = 新界面（思考过程、工具调用、停止原因都看得见）
+echo      装完重开 Pi，界面上会多出：
+echo        pi-context-view   看上下文占用与隐藏的提示词 / 工具定义
+echo        pi-md-render      TUI 里渲染 Markdown / 代码 / 数学公式
 echo.
-echo      想让 pi 直接变成新界面，在 PowerShell 里执行一次：
-echo        Add-Content $PROFILE 'function pi { ^& pi-ui @args }'
-echo      然后重开窗口。想退回就删掉那行。
+echo      AGENTS.md 提示词已复制到 %USERPROFILE%\.pi\agent\AGENTS.md
+echo      （旧文件备份为 AGENTS.md.bak）
 echo.
 echo    接下来：
-echo      1. 重新打开终端，输入 pi-ui   （不是 pi）
+echo      1. 重新打开终端，输入 pi
 echo      2. 在界面里输入  /mcp        （看三个 server 连上没有）
 echo      3. 输入          /bilibili qr （扫码登录 B 站）
 echo.
