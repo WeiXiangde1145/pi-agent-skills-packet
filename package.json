@@ -1,7 +1,7 @@
 {
   "name": "pi-agent-skills-packet",
-  "version": "1.9.0",
-  "description": "Model Context Protocol bridge that gives Pi the razor preset, the dsh-prompt-zh Chinese-thinking rules, dsh-cua Windows desktop control (screenshot / mouse / keyboard) and Firecrawl web scraping plus a built-in download engine, from DeepSeek Harness, plus one-command wiring for dsh-free-search and dsh-bili-subagent, a Bilibili QR-login extension, a cua safety guard extension, and the pi-context-view + pi-md-render Pi extension packages.",
+  "version": "1.10.0",
+  "description": "Model Context Protocol bridge that gives Pi the razor preset, the dsh-prompt-zh Chinese-thinking rules, dsh-cua Windows desktop control (screenshot / mouse / keyboard), Firecrawl web scraping, a built-in download engine, and offline vision (RapidOCR text reading + WD14 Danbooru anime tagger), from DeepSeek Harness, plus one-command wiring for dsh-free-search and dsh-bili-subagent, a Bilibili QR-login extension, a cua safety guard extension, and the pi-context-view + pi-md-render Pi extension packages.",
   "type": "module",
   "bin": {
     "pi-agent-skills-packet": "./server.mjs"
@@ -23,7 +23,8 @@
   "scripts": {
     "check": "node probe/selftest.mjs",
     "probe": "node probe/probe.mjs",
-    "install:config": "node install.mjs --write"
+    "install:config": "node install.mjs --write",
+    "install:vision": "node install.mjs --vision"
   },
   "keywords": [
     "mcp",
@@ -46,7 +47,15 @@
     "resume",
     "computer-use",
     "win32",
-    "automation"
+    "automation",
+    "vision",
+    "ocr",
+    "image",
+    "anime",
+    "danbooru",
+    "wd14",
+    "tagger",
+    "multimodal"
   ],
   "engines": {
     "node": ">=22"

@@ -289,6 +289,46 @@ pi mcp list
 | `razor_read` | 读 persona 的 `prefix` / `suffix` 原文 |
 | `razor_export` | 写成目标 agent 能吃的文件。`out` 默认 `~/.pi/agent/AGENTS.md`，`mode` = `overwrite` / `append` / `prompt` |
 
+### dsh-bridge — vision（2，离线）
+
+给纯文本模型装眼睛。两个工具走完全不同的路子，装不上也不影响别的工具——调用时才告诉你缺什么、怎么装。
+
+| 工具 | 说明 | 峰值内存 | 单张耗时 |
+|---|---|---|---|
+| `see_image` | **读图里的字**（RapidOCR / PP-OCRv6）。屏幕截图、报错信息、文档、游戏提示。`json:true` 返回每行坐标+置信度，坐标系和 `cua_shot` 一致，能直接喂 `cua_click` | ~400 MB | 6~22 s |
+| `tag_image` | **认二次元人物图**（WD14 / Danbooru 9083 标签）。输出 booru 标签：角色名、发色瞳色、服装、姿态、场景、分级 | ~1.2 GB | ~3 s（另有 6 s 载入） |
+
+**它们不是一回事，别混用：**
+
+- `see_image` 对人物图、风景图输出**空**——它只认字，不懂画面。这是正常结果。
+- `tag_image` 对真人照片、风景、文字截图都不对口，它是判别式模型不是通用 VLM。
+- `tag_image` 对**原创角色（OC）只给特征标签、不给名字**。词表里那 2132 个角色是有版权的既有角色。对 OC 来说这反而正好——标签直接就是画图 prompt。
+- `see_image` 置信度低于 0.7 的结果多半是**图标被硬凑成字**（任务栏 WiFi 会认成「日」），当噪声处理。
+
+**为什么不做成能说人话的 VLM：**
+
+实测过 Qwen2-VL-2B（GGUF Q4 + Q8 视觉塔）在 4GB / 纯 CPU 上的表现：编码一张 5120×2880 的图要 **7 分 44 秒**，还没开始生成。这条路在这个内存档位上不成立。想要自然语言描述就走云端视觉 API，不占本地内存。
+
+**安装：**
+
+```bat
+node install.mjs --vision            :: 建 venv + 装 OCR 依赖 + 下 311MB 模型
+node install.mjs --vision --vision-no-model   :: 只要 OCR，跳过模型
+```
+
+`install.bat` 已经在 `[5.8]` 步自动跑这一段。依赖装在 `~/.pi/agent/vision-venv`，**不污染系统 python**；模型在 `~/.pi/agent/models/wd14`。
+
+装不上时可以用环境变量绕：
+
+```bat
+set PI_VISION_PYTHON=D:\some\python.exe   :: 指定现成解释器
+set WD14_DIR=D:\models\wd14               :: 换模型目录
+set WD14_MIRROR=https://huggingface.co/Smil...   :: 换模型镜像（默认 hf-mirror.com）
+set PIP_INDEX=https://pypi.org/simple       :: 换 pip 源（默认清华源，失败会自动回落官方源）
+```
+
+> 清华源对 `rapidocr` 会返回 `from versions: none`——install.mjs 里写了自动回落官方 PyPI，不用管。
+
 ### dsh-bridge — cua（11，Windows only）
 
 这 11 个工具**只在能加载 `vendor/dsh-cua/core.cjs` 时出现**——即 Windows + 跑过 `npm install`。否则整个跳过，桥照常工作。

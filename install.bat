@@ -230,6 +230,22 @@ if defined BILI_MCP (
     echo             想用 B 站工具：先在 Windows 上装 DSH 并启用 dsh-bili-subagent。
 )
 
+REM --- 5.8 vision (see_image / tag_image) ----------------------------------
+REM
+REM  see_image  = OCR, reads text out of screenshots / docs / error boxes
+REM  tag_image  = WD14 tagger, recognises anime / 2D character features
+REM
+REM  Installs a private python venv (~250MB) plus the 311MB WD14 model.
+REM  Skipped silently if Python 3 is missing -- the other 23 tools still work,
+REM  and see_image / tag_image will say what is missing when called.
+echo.
+echo   [5.8] vision deps (OCR + WD14 tagger, ~500MB, may take a few minutes)
+node "%REPO%\install.mjs" --vision --ascii
+if errorlevel 1 (
+    echo         [X] vision install failed -- see_image / tag_image unavailable
+    echo             retry: node install.mjs --vision
+)
+
 REM --- 6. 装 cua 依赖 -------------------------------------------------------
 REM koffi 是原生模块（直调 user32.dll），必须装实物，光拷源码跑不起来。
 REM 装不上不算失败：cua 整块跳过，razor / promptzh 照常。
@@ -332,6 +348,22 @@ echo      （逗号分隔的前缀列表），想关掉就设成空。
 echo.
 echo      提示词里已经写死：下载一律先用 download_file，
 echo      除非它自己报错，才退回 curl。
+echo.
+echo    ◎ 看图（vision，本机离线）
+echo.
+echo      装好了 2 个不吃内存的眼睛：
+echo         see_image   读图里的字（OCR，屏幕截图/报错/文档）
+echo         tag_image   认二次元人物图（Danbooru 标签，可当画图 prompt）
+echo.
+echo      see_image 峰值约 400MB、单张 10 秒上下；
+echo      tag_image 峰值约 1.2GB、单张 3 秒（跑之前最好把浏览器关了）。
+echo.
+echo      tag_image 对原创角色只给特征标签不给名字，这是正常的。
+echo      see_image 只认字，人物图/风景图对它输出为空。
+echo.
+echo      依赖装在 %USERPROFILE%\.pi\agent\vision-venv，
+echo      不动系统 python；模型在 %USERPROFILE%\.pi\agent\models\wd14。
+echo      不想装：删掉 install.bat 里 [5.8] 那段，其余工具照常。
 echo.
 echo    ● 网页抓取（firecrawl）
 echo.

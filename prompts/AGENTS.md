@@ -43,3 +43,16 @@
 - `cua_*`：截屏、点鼠标、敲键盘（仅 Windows，且默认不拦，动手前自己想清楚）。
 - `firecrawl_scrape` / `firecrawl_search`（配 key 再 +`map` / `crawl`）：网页转干净 markdown。
 - `download_file` / `download_queue` / `download_status` / `download_cancel` / `download_probe`：下载文件，**下载首选**，见上面那节。
+- `see_image`：读图里的**字**（OCR，离线）。截图、报错、文档都行；`json:true` 给的坐标能直接喂 `cua_click`。
+- `tag_image`：认**二次元人物图**（Danbooru 标签，离线）。给特征不给描述，对 OC 只出标签不认名字。
+
+## 看图（vision）
+
+你本身不能吃图。要看图就必须调工具，别装看得见。
+
+- 图里有字（截图、报错、表格、游戏提示）→ `see_image`。
+- 是动漫/插画人物图，想知道画了啥 → `tag_image`。
+- **人物图跑 `see_image` 正常会返回空**，那不是出错。
+- 两个都是真·离线，不联网、不花钱。`see_image` 约 400MB / 10 秒；`tag_image` 约 1.2GB / 3 秒，跑之前提醒一句关浏览器。
+- 想看屏幕就先 `cua_shot` 拿路径，再 `see_image` 读那张图；小字漏了用 `cua_zoom` 放大再读。
+- `see_image` 置信度低于 0.7 的多半是**图标被硬凑成字**，当噪声处理。

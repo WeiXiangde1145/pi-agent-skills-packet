@@ -24,8 +24,9 @@ import { loadRules, compose, SCENES } from './lib/promptzh.mjs'
 import { loadCua, createCuaTools } from './lib/cua.mjs'
 import { createFirecrawlTools, describeFirecrawl } from './lib/firecrawl.mjs'
 import { createDownloadTools, describeDownload, DEFAULT_DIR, taskList } from './lib/download.mjs'
+import { createVisionTools } from './lib/vision.mjs'
 
-const SERVER_INFO = { name: 'dsh-bridge', version: '1.9.0' }
+const SERVER_INFO = { name: 'dsh-bridge', version: '1.10.0' }
 const PROTOCOL_VERSION = '2024-11-05'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -248,6 +249,23 @@ for (const t of createFirecrawlTools()) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 for (const t of createDownloadTools()) {
+  TOOLS.push({
+    name: t.name,
+    description: t.description,
+    inputSchema: t.inputSchema,
+    annotations: t.annotations,
+    run: t.run,
+  })
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// vision（读字 / 看二次元图）
+//   两个工具都是 python 子进程：see_image 走 RapidOCR，tag_image 走 WD14。
+//   依赖没装时不报错也不隐藏 —— 工具照常出现在 tools/list 里，
+//   调用时才告诉你缺什么、怎么装。这比让模型「发现不了这个能力」好。
+// ─────────────────────────────────────────────────────────────────────────────
+
+for (const t of createVisionTools()) {
   TOOLS.push({
     name: t.name,
     description: t.description,
