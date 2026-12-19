@@ -18,7 +18,7 @@
       "command": "node",
       "args": ["<本仓库路径>/server.mjs"],
       "exposure": "direct",
-      "description": "DSH razor 快准狠预设的读取与导出（2 个工具）"
+      "description": "DSH razor 快准狠预设 + prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎（12 个基础工具；cua 可用再 +11，firecrawl 配 key 再 +2）"
     }
   }
 }

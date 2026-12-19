@@ -64,6 +64,7 @@ async function call(name, args = {}) {
 
 await call('razor_read', { part: 'suffix' })
 await call('promptzh_compose', { scene: 'minimal' })
+await call('download_probe', { url: 'https://codeload.github.com/WeiXiangde1145/pi-dsh-bridge/zip/refs/heads/main' })
 
 try { child.kill() } catch {}
 process.exit(0)

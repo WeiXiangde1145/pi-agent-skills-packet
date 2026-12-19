@@ -23,8 +23,9 @@ import { HOME, PROFILES, findRazorPreset, discoverAll, summarize } from './lib/d
 import { loadRules, compose, SCENES } from './lib/promptzh.mjs'
 import { loadCua, createCuaTools } from './lib/cua.mjs'
 import { createFirecrawlTools, describeFirecrawl } from './lib/firecrawl.mjs'
+import { createDownloadTools, describeDownload, DEFAULT_DIR, taskList } from './lib/download.mjs'
 
-const SERVER_INFO = { name: 'dsh-bridge', version: '1.7.0' }
+const SERVER_INFO = { name: 'dsh-bridge', version: '1.8.0' }
 const PROTOCOL_VERSION = '2024-11-05'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -240,6 +241,22 @@ for (const t of createFirecrawlTools()) {
   })
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// download（自研下载引擎）
+//   不依赖任何外部下载器：Node 原生 http/https + Range 多段 + 断点续传。
+//   任务表在内存里，后台跑，用 download_status 追进度。
+// ─────────────────────────────────────────────────────────────────────────────
+
+for (const t of createDownloadTools()) {
+  TOOLS.push({
+    name: t.name,
+    description: t.description,
+    inputSchema: t.inputSchema,
+    annotations: t.annotations,
+    run: t.run,
+  })
+}
+
 const TOOL_MAP = new Map(TOOLS.map((t) => [t.name, t]))
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -384,7 +401,21 @@ process.stdin.on('data', (chunk) => {
   void pump()
 })
 
-process.stdin.on('end', () => process.exit(0))
+// stdin 关闭后不能直接 exit：管道输入时（`node server.mjs < req.jsonl`）文件
+// 一瞬间就读完了，而此时 tools/call 可能还在跑（下载一个文件要好几秒）。
+// 先等队列排空，再等后台任务跑完（最多 60s），最后才退出。
+process.stdin.on('end', () => {
+  const t0 = Date.now()
+  const wait = () => {
+    const busy = pumping || queue.length > 0 || taskList().some((t) => t.status === 'running' || t.status === 'probing')
+    if (!busy || Date.now() - t0 > 60000) process.exit(0)
+    else setTimeout(wait, 100)
+  }
+  wait()
+})
 
 const fc = describeFirecrawl()
-process.stderr.write(`dsh-bridge ready | ${summarize(discoverAll())} | firecrawl=${fc.tools}\n`)
+const dl = describeDownload()
+process.stderr.write(
+  `dsh-bridge ready | ${summarize(discoverAll())} | firecrawl=${fc.tools} | download=${dl.tools} (${DEFAULT_DIR})\n`
+)

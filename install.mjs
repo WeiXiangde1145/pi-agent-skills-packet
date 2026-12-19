@@ -72,6 +72,8 @@ const rows = [
    'firecrawl',
    found.firecrawl.key ? (found.firecrawl.selfHosted ? 'key + self-hosted' : 'key') : 'no key (quota)',
    'FIRECRAWL_API_KEY'],
+  // download 是内置引擎，零依赖，永远在 —— 只报一下默认保存目录
+  ['download 引擎', 'download', `内置，存到 ${process.env.DL_DIR || '<用户>\\Downloads'}`, 'DL_DIR'],
 ]
 
 say('探测结果：\n', 'probe:\n')
@@ -121,6 +123,10 @@ if (found.cua) {
 }
 
 const fc = found.firecrawl
+say(`提示：download 是内置引擎（Node 原生 http/https，Range 多段 + 断点续传），5 个工具，零依赖。`,
+  'note: download is a built-in engine (native http/https, range segments + resume), 5 tools, zero deps.')
+say(`      默认保存到 ${process.env.DL_DIR || path.join(process.env.USERPROFILE || '', 'Downloads')}，可用 DL_DIR 改。`,
+  `      saves to ${process.env.DL_DIR || path.join(process.env.USERPROFILE || '', 'Downloads')} by default, override with DL_DIR.`)
 if (fc.key) {
   say(`提示：firecrawl 已配 key，4 个工具全开（scrape / search / map / crawl）。`,
     'note: firecrawl has key, all 4 tools on (scrape / search / map / crawl).')
@@ -168,8 +174,8 @@ servers['dsh-bridge'] = {
   args: [path.join(HERE, 'server.mjs')],
   exposure: 'direct',
   description: desc(
-    'DSH razor 快准狠预设 + dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取（7 个基础工具；cua 可用时再 +11，firecrawl 配 key 再 +2）',
-    'DSH razor persona + prompt-zh rules + cua desktop control + firecrawl web scraping (7 base tools; +11 when cua ready, +2 more with a firecrawl key)'
+    'DSH razor 快准狠预设 + dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎（12 个基础工具；cua 可用时再 +11，firecrawl 配 key 再 +2）',
+    'DSH razor persona + prompt-zh rules + cua desktop control + firecrawl web scraping + built-in download engine (12 base tools; +11 when cua ready, +2 more with a firecrawl key)'
   ),
 }
 

@@ -4,7 +4,7 @@
 
 Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块；DSH 跑在 [cordis](https://github.com/cordisjs/core) 上，插件是 `dsh.bundle.patch` 注入。两套框架没有交集，插件包互相装不上。**MCP 是两边唯一都讲的语言**，所以走桥。
 
-六块能力，合计 **50 个工具**（firecrawl 配 key 再 +2）：
+七块能力，合计 **55 个工具**（firecrawl 配 key 再 +2）：
 
 | 能力 | 来源 | 接入方式 | 工具数 |
 |---|---|---|---|
@@ -14,8 +14,9 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 | **promptzh（中文思考规则）** | `dsh-prompt-zh` | **本仓库 `server.mjs`** 读规则常量 | 3 |
 | **cua（桌面操作）** | `dsh-cua`（已 vendor） | **本仓库 `server.mjs`** 直调 Win32 | 11 |
 | **firecrawl（网页抓取）** | [Firecrawl](https://firecrawl.dev) 官方 API | **本仓库 `server.mjs`** 走 HTTPS | 2（配 key 4） |
+| **download（下载引擎）** | 自研，Node 原生 http/https | **本仓库 `lib/download.mjs`** | 5 |
 
-除了这 50 个 MCP 工具，仓库里还有四样不走 MCP 的东西：
+除了这 55 个 MCP 工具，仓库里还有四样不走 MCP 的东西：
 
 - **`pi-context-view` + `pi-md-render` 扩展包** —— 上下文占用可视化 + TUI 里渲染 Markdown / 代码 / 公式，装进 Pi 的 `packages`，见 [Pi 扩展包](#pi-扩展包pi-context-view--pi-md-render)
 - **`prompts/AGENTS.md` 提示词** —— 安装时复制到 `~/.pi/agent/AGENTS.md`，见 [AGENTS.md 提示词](#agentsmd-提示词)
@@ -339,6 +340,46 @@ FIRECRAWL_API_URL=http://localhost:3002
 > **它帮你做什么**：从一团 HTML 里抠出正文这件事本身就很难——去掉导航广告评论区、跑 JS 渲染、处理 PDF
 > 和畸形结构。Firecrawl 的价值全在这儿，所以这里只做 HTTP 薄封装，不做自己解析。
 
+### dsh-bridge — download（5，自研引擎）
+
+**不依赖任何外部下载器**。不用装 NeatDM、aria2、curl，也不用装 `npm install` —— Node 自带的
+`http` / `https` 就够了。服务本身就是 Node 进程，何必再拉一个二进制进来。
+
+| 工具 | 说明 |
+|---|---|
+| `download_file` | 下一个文件。默认等落地返回真实路径和大小；`async: true` 立刻返回任务 id |
+| `download_queue` | 一次提多个链接，全部后台跑，返回 id 列表 |
+| `download_status` | 看进度（全部或指定 id）：百分比 / 已下字节 / 段数 / 耗时 / 错误原因 |
+| `download_cancel` | 取消任务，已下好的 `.part` 留在磁盘上，下次接着下 |
+| `download_probe` | 只探测不下载：大小 / 文件名 / 支持 Range 吗 / 内容类型 / 最终跳转地址 |
+
+引擎的细节：
+
+- **Range 多段并发** —— 默认 8 段（`threads`），只在「服务器支持 Range 且文件 > 2MB」时开；否则单连接直下。
+- **断点续传** —— 每段落地成独立 `.part` 文件，重跑同一个链接会跳过已下字节。进程被杀了也不怕。
+- **失败重试** —— 每段单独重试 3 次，60 秒没数据就判定停滞、切段重来。
+- **镜像回退** —— github / codeload 直连不通时自动试 `DL_MIRRORS` 里的加速前缀（默认 `gh-proxy.com`、`ghproxy.net`）。
+- **系统证书库** —— 本机若装了 Steamcommunity302 之类的 MITM 代理，Node 默认会报
+  `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`。这里把 Windows 证书库并进 `ca` 数组，不用改启动参数。
+
+环境变量：
+
+```bash
+# 默认保存目录，不配就是 %USERPROFILE%\Downloads
+DL_DIR=D:\dl
+
+# github 加速前缀，逗号分隔
+DL_MIRRORS=https://gh-proxy.com/,https://ghproxy.net/
+
+# 实在搞不动证书就摆滥（不建议）
+DL_INSECURE=1
+```
+
+实测（30MB 的 node 发行包，DeepSeek）：单连接 16.7s，8 段 **5.6s**。
+
+> **为什么不用现成的下载器**：为了下个文件去挂个 GUI 应用太蠢了——它得开着、窗口会抢焦点、
+> 进度只能靠读它自己的 SQLite 猜、被墙了还没法换源。这件事 Node 原生就能干得干干净净。
+
 ---
 
 ## Pi 扩展：/bilibili 扫码登录
@@ -542,17 +583,28 @@ cua 是**两块拼起来**的最典型例子：光有 MCP，模型想点就点�
 不装 Pi 也能验证桥本身：
 
 ```bash
-node probe/selftest.mjs   # initialize + tools/list + razor_read
+node probe/selftest.mjs   # initialize + tools/list + 几个只读工具
 node probe/probe.mjs      # 只测 freesearch / bili 两个原生 server
 ```
 
 实测输出：
 
 ```
-dsh-bridge ready | razor=... | freesearch=... | bili=... | cua=.../vendor/dsh-cua/core.cjs
-serverInfo: {"name":"dsh-bridge","version":"1.2.0"}
-tools: 16
-  razor_read ... promptzh_compose ... cua_shot ... cua_paste
+dsh-bridge ready | razor=... | promptzh=... | freesearch=... | bili=... | cua=... | firecrawl=2 | download=5
+serverInfo: {"name":"dsh-bridge","version":"1.8.0"}
+tools: 23
+  razor_read ... promptzh_compose ... firecrawl_scrape ... download_file ... cua_shot ... cua_paste
+```
+
+下载引擎单独验一下（不装 Pi 也能跑）：
+
+```bash
+node --input-type=module -e "
+  const m = await import('./lib/download.mjs')
+  const t = m.startDownload('https://registry.npmmirror.com/-/binary/node/v22.13.0/node-v22.13.0-win-x64.zip',
+    { outDir: './test/_dl', overwrite: true, threads: 8 })
+  console.log(await t.promise)
+"
 ```
 
 ---

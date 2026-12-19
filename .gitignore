@@ -21,3 +21,6 @@ probe/*.md
 # Python 字节码（login_helper.py 编译产物）
 __pycache__/
 *.pyc
+
+# 下载引擎的测试落盘
+test/_dl*/
