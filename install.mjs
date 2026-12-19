@@ -73,7 +73,9 @@ const rows = [
    found.firecrawl.key ? (found.firecrawl.selfHosted ? 'key + self-hosted' : 'key') : 'no key (quota)',
    'FIRECRAWL_API_KEY'],
   // download 是内置引擎，零依赖，永远在 —— 只报一下默认保存目录
-  ['download 引擎', 'download', `内置，存到 ${process.env.DL_DIR || '<用户>\\Downloads'}`, 'DL_DIR'],
+  // 注意：这一行会原样进 GBK 控制台（install.bat 调用时带 --ascii），
+  // 所以值必须是纯 ASCII，不能写中文。
+  ['download 引擎', 'download', `built-in -> ${process.env.DL_DIR || '<user>\\Downloads'}`, 'DL_DIR'],
 ]
 
 say('探测结果：\n', 'probe:\n')

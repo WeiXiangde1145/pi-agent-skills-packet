@@ -23,6 +23,18 @@
 - 大任务先动手做一版，再问要不要调。
 - 收尾不啰嗦总结。事办完了就说办完了。
 
+## 下载（硬规矩）
+
+要下载任何东西，**第一反应是 `download_file`**，不是 `bash` 里的 curl / wget / Invoke-WebRequest。
+
+- 单个文件用 `download_file`，多个用 `download_queue`。
+- 不知道能不能下、多大、支不支持续传，先 `download_probe` 一下，别直接哐哐下。
+- 只传 `url` 就够了，别的都有默认值；`outDir` 不传就落 `~/Downloads`。
+- 跑得久就带 `async: true` 拿 task id，用 `download_status` 追，别在那儿干等。
+- 只有这几种情况才退回 curl：引擎报告了错（贴原因）、或者你要的是管道进 stdout 而不是落盘。
+
+理由不复杂：它多段并发更快、断了能续、被墙会自动走镜像、有超时不会挂死，而且落盘路径是确定的。
+
 ## 手边的家伙（pi-dsh-bridge 接进来的）
 
 - `web_search` / `web_fetch`：搜网、抓正文。
@@ -30,3 +42,4 @@
 - `razor_read` / `razor_export`、`promptzh_read` / `promptzh_export` / `promptzh_compose`：读写预设与中文规则。
 - `cua_*`：截屏、点鼠标、敲键盘（仅 Windows，且默认不拦，动手前自己想清楚）。
 - `firecrawl_scrape` / `firecrawl_search`（配 key 再 +`map` / `crawl`）：网页转干净 markdown。
+- `download_file` / `download_queue` / `download_status` / `download_cancel` / `download_probe`：下载文件，**下载首选**，见上面那节。

@@ -121,7 +121,7 @@ if errorlevel 1 (
 )
 
 REM 给它一点时间释放文件句柄
-timeout /t 2 /nobreak >nul
+ping -n 3 127.0.0.1 >nul
 echo         已关闭（含它拉起的 MCP 子进程）        OK
 echo.
 
@@ -314,6 +314,24 @@ echo         { "cuaGuard": { "mode": "ask" } }
 echo.
 echo      如果 /reload 后没多出 11 个 cua_* 工具，
 echo      说明 npm install 没成功，或者不是 Windows。
+echo.
+echo    ● 下载（内置引擎，零依赖）
+echo.
+echo      装完就有 5 个工具，不需要 NeatDM / aria2 / curl：
+echo         download_file      下一个文件（8 段并发 + 断点续传）
+echo         download_queue     一次提多个链接，全部后台跑
+echo         download_status    看进度
+echo         download_cancel    取消（已下的分片留着，下次接着来）
+echo         download_probe     只探测：多大、支不支持续传、跳到哪
+echo.
+echo      默认保存到 %%USERPROFILE%%\Downloads。想换就设 DL_DIR：
+echo         set DL_DIR=D:\dl
+echo.
+echo      github 直连不通会自动走加速镜像。要换镜像源设 DL_MIRRORS
+echo      （逗号分隔的前缀列表），想关掉就设成空。
+echo.
+echo      提示词里已经写死：下载一律先用 download_file，
+echo      除非它自己报错，才退回 curl。
 echo.
 echo    ● 网页抓取（firecrawl）
 echo.
