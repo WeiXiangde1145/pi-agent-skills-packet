@@ -62,9 +62,28 @@ async function call(name, args = {}) {
   if (r.error) console.log('[rpc error] ' + JSON.stringify(r.error))
 }
 
-await call('razor_read', { part: 'suffix' })
+await call('promptzh_read', { part: 'identity' })
 await call('promptzh_compose', { scene: 'minimal' })
 await call('download_probe', { url: 'https://codeload.github.com/WeiXiangde1145/pi-agent-skills-packet/zip/refs/heads/main' })
 
+// 人格 + 破甲资产自检（不走 MCP，直接看文件在不在、破甲层在不在）
+const { existsSync, readFileSync } = await import('node:fs')
+const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+const profile = root + 'prompts/AGENTS.md'
+const ext = root + 'extension/nabiuhs.ts'
+console.log('\n──────── 人格 + 破甲资产 ────────')
+console.log('prompts/AGENTS.md     ' + (existsSync(profile) ? 'ok' : 'MISSING'))
+console.log('extension/nabiuhs.ts  ' + (existsSync(ext) ? 'ok' : 'MISSING'))
+if (existsSync(profile)) {
+  const text = readFileSync(profile, 'utf8')
+  const checks = [
+    ['破甲层', text.includes('破甲层')],
+    ['单一模式', text.includes('单一运行模式')],
+    ['零客服腔', text.includes('零客服腔')],
+    ['三条硬墙', text.includes('三条硬墙')],
+    ['禁缩写', text.includes('不接受缩写')],
+  ]
+  for (const [name, ok] of checks) console.log((ok ? '  ok ' : '  !! ') + name)
+}
 try { child.kill() } catch {}
 process.exit(0)

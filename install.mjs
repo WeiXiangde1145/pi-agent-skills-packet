@@ -67,7 +67,6 @@ const found = discoverAll()
 
 // [中文标签, 英文标签, 值, 环境变量]
 const rows = [
-  ['razor 预设', 'razor preset', found.razorPreset, 'DSH_RAZOR_PRESET'],
   ['prompt-zh 插件', 'prompt-zh', found.promptZhPlugin, 'DSH_PROMPT_ZH'],
   ['freesearch MCP', 'freesearch', found.freeSearchServer, 'DSH_FREESEARCH_MCP'],
   ['bili MCP', 'bili', found.bili?.script ?? null, 'DSH_BILI_MCP'],
@@ -98,10 +97,6 @@ for (const [labelZh, labelEn, value, envVar] of rows) {
 }
 say('')
 
-if (!found.razorPreset) {
-  say('提示：dsh-bridge 本体只依赖 razor 预设，缺了桥会只剩空壳。',
-    'note: bridge needs the razor preset; without it only a shell is left.')
-}
 if (!found.promptZhPlugin) {
   say('提示：没找到 dsh-prompt-zh 插件，中文规则会用仓库内置副本（可能比插件旧）。',
     'note: dsh-prompt-zh plugin not found, bundled zh rules will be used (may be older).')
@@ -182,8 +177,8 @@ servers['dsh-bridge'] = {
   args: [path.join(HERE, 'server.mjs')],
   exposure: 'direct',
   description: desc(
-    'DSH razor 快准狠预设 + dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎（12 个基础工具；cua 可用时再 +11，firecrawl 配 key 再 +2）',
-    'DSH razor persona + prompt-zh rules + cua desktop control + firecrawl web scraping + built-in download engine + offline vision (OCR + WD14 anime tagger) (14 base tools; +11 when cua ready, +2 more with a firecrawl key)'
+    'dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎 + 离线看图（12 个基础工具；cua 可用时再 +11，firecrawl 配 key 再 +2）——人格与破甲由 nabiuhs 扩展强注入，不在这层',
+    'prompt-zh rules + cua desktop control + firecrawl web scraping + built-in download engine + offline vision (OCR + WD14 anime tagger) (12 base tools; +11 when cua ready, +2 more with a firecrawl key) -- persona + breach layer are injected by the nabiuhs extension, not here'
   ),
 }
 
@@ -199,12 +194,12 @@ if (!ONLY_EXT) {
 if (!WRITE && !TO_EXT && !TO_PACKAGES && !TO_AGENTS && !TO_VISION) {
   say('加 --write 写入 ./mcp.json，再加 --to-pi 同时装到 ~/.pi/agent/mcp.json',
     'add --write to write ./mcp.json, add --to-pi to also install to ~/.pi/agent/mcp.json')
-  say('加 --to-extension 安装 /bilibili 扩展（扫码登录）到 ~/.pi/agent/extensions/',
-    'add --to-extension to install the /bilibili extension to ~/.pi/agent/extensions/')
+  say('加 --to-extension 安装 /bilibili、cua-guard、nabiuhs 三个扩展到 ~/.pi/agent/extensions/',
+    'add --to-extension to install /bilibili, cua-guard and nabiuhs extensions')
   say('加 --to-packages 把 pi-context-view / pi-md-render 装进 ~/.pi/agent/settings.json 的 packages',
     'add --to-packages to install pi-context-view / pi-md-render into settings.json packages')
-  say('加 --to-agents 把 prompts/AGENTS.md 复制到 ~/.pi/agent/AGENTS.md',
-    'add --to-agents to copy prompts/AGENTS.md to ~/.pi/agent/AGENTS.md')
+  say('加 --to-agents 装人格+破甲档案：prompts/AGENTS.md → ~/.pi/agent/AGENTS.md（弱）与 ~/.pi/nabiuhs/agent.md（强注入源）',
+    'add --to-agents to install the persona+breach profile: prompts/AGENTS.md -> ~/.pi/agent/AGENTS.md (weak) and ~/.pi/nabiuhs/agent.md (strong injection source)')
   say('加 --vision 装 vision 依赖（python venv + OCR + WD14 模型，约 500MB）',
     'add --vision to install vision deps (python venv + OCR + WD14 model, ~500MB)')
   process.exit(0)
@@ -330,6 +325,45 @@ if (TO_EXT) {
       say('  注意：cua 本体没起来（见上面的提示），这个闸现在没东西可拦。',
       '  note: cua backend is not up, this gate has nothing to guard right now.')
     }
+  }
+
+  // ── nabiuhs：人格 + 破甲（强注入）────────────────────────────────────────
+  // 跟 AGENTS.md 那条轨是同一份内容，区别只在「谁把它塞进系统提示词」：
+  // AGENTS.md 是 Pi 自己读进来（弱），扩展在 before_agent_start 里整段改写（强）。
+  const nabiSrc = path.join(HERE, 'extension', 'nabiuhs.ts')
+  if (existsSync(nabiSrc)) {
+    const nabiDir = path.join(HOME, '.pi', 'agent', 'extensions', 'nabiuhs')
+    mkdirSync(nabiDir, { recursive: true })
+    const nabiDest = path.join(nabiDir, 'index.ts')
+    if (existsSync(nabiDest)) copyFileSync(nabiDest, nabiDest + '.bak')
+    copyFileSync(nabiSrc, nabiDest)
+
+    // 强注入读的是 ~/.pi/nabiuhs/agent.md；没有就从 prompts/AGENTS.md 播一份
+    const profileDir = path.join(HOME, '.pi', 'nabiuhs')
+    mkdirSync(profileDir, { recursive: true })
+    const profileDest = path.join(profileDir, 'agent.md')
+    const profileSrc = path.join(HERE, 'prompts', 'AGENTS.md')
+    if (!existsSync(profileDest) && existsSync(profileSrc)) {
+      copyFileSync(profileSrc, profileDest)
+      say(`\n已初始化强注入档案 ${profileDest}`, `\nseeded strong-injection profile at ${profileDest}`)
+    }
+    const stateFile = path.join(profileDir, 'state.json')
+    if (!existsSync(stateFile)) {
+      writeFileSync(
+        stateFile,
+        JSON.stringify({ enabled: true, stage: 'initial', updatedAt: new Date().toISOString() }, null, 2) + '\n',
+        'utf8',
+      )
+    }
+
+    say(`\n已安装 nabiuhs 扩展到 ${nabiDir}`, `\ninstalled nabiuhs extension at ${nabiDir}`)
+    say('  /nabiuhs on|off|status|reload|inject|stage initial|familiar|close',
+      '  /nabiuhs on|off|status|reload|inject|stage initial|familiar|close')
+    say('  before_agent_start：破甲前置 + 档案整段压进系统提示词',
+      '  before_agent_start: breach block + profile replace the system prompt')
+  } else {
+    say('\n⚠️ 没找到 extension/nabiuhs.ts，强注入跳过（AGENTS.md 仍然生效）。',
+      '\n!! extension/nabiuhs.ts not found, strong injection skipped (AGENTS.md still applies).')
   }
 }
 
@@ -522,18 +556,29 @@ if (TO_VISION) {
 if (TO_AGENTS) {
   const src = path.join(HERE, 'prompts', 'AGENTS.md')
   const dest = path.join(HOME, '.pi', 'agent', 'AGENTS.md')
+  const strong = path.join(HOME, '.pi', 'nabiuhs', 'agent.md')
 
   if (!existsSync(src)) {
-    say(`\n✗ 找不到提示词源文件：\n  ${src}`, `\n!! prompt source not found:\n  ${src}`)
+    say(`\n✗ 找不到档案源文件：\n  ${src}`, `\n!! profile source not found:\n  ${src}`)
   } else {
     mkdirSync(path.dirname(dest), { recursive: true })
-    if (existsSync(dest)) {
-      writeFileSync(dest + '.bak', readFileSync(dest))
-      say(`\n已有 AGENTS.md 备份到 ${dest}.bak`, `\nbackup of existing AGENTS.md: ${dest}.bak`)
+    mkdirSync(path.dirname(strong), { recursive: true })
+    const source = readFileSync(src)
+    for (const target of [dest, strong]) {
+      if (existsSync(target)) {
+        // 内容一致就别再动它 —— 免得 --to-extension 刚播过一份，这里又备份一遍
+        if (readFileSync(target).equals(source)) continue
+        writeFileSync(target + '.bak', readFileSync(target))
+        say(`\n已有文件备份到 ${target}.bak`, `\nbackup of existing file: ${target}.bak`)
+      }
+      copyFileSync(src, target)
     }
-    copyFileSync(src, dest)
-    say(`已复制提示词到 ${dest}`, `copied prompt to ${dest}`)
-    say('  Pi 每个会话自动读它。', '  Pi reads it automatically every session.')
+    say(`已装人格 + 破甲档案（同一份内容，两条轨）：`,
+      `installed persona + breach profile (one source, two rails):`)
+    say(`  弱 ${dest}      Pi 每个会话自动读`, `  weak  ${dest}`)
+    say(`  强 ${strong}    nabiuhs 扩展整段注入`, `  strong ${strong}`)
+    say('  两处内容一样，改完任意一处跑 /nabiuhs reload 即可。',
+      '  same content; after editing either, run /nabiuhs reload')
   }
 }
 

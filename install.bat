@@ -248,7 +248,7 @@ if errorlevel 1 (
 
 REM --- 6. 装 cua 依赖 -------------------------------------------------------
 REM koffi 是原生模块（直调 user32.dll），必须装实物，光拷源码跑不起来。
-REM 装不上不算失败：cua 整块跳过，razor / promptzh 照常。
+REM 装不上不算失败：cua 整块跳过，promptzh / 下载 / 看图照常。
 if "%CUA_CORE%"=="1" (
     if not "%CUA_DEPS%"=="1" (
         echo.
@@ -257,7 +257,7 @@ if "%CUA_CORE%"=="1" (
         call npm install --no-audit --no-fund --registry=https://registry.npmmirror.com
         if errorlevel 1 (
             popd
-            echo         [X] 装失败。不影响 razor / promptzh，只是没有 cua 那 11 个工具。
+            echo         [X] 装失败。不影响 promptzh / 下载 / 看图，只是没有 cua 那 11 个工具。
             echo             原因多半是网络，或 Node 版本太老。可以稍后手动跑：
             echo                 cd /d "%REPO%"
             echo                 npm install
@@ -270,12 +270,13 @@ if "%CUA_CORE%"=="1" (
 
 REM --- 7. 装 Pi 扩展 ---------------------------------------------------------
 echo.
-echo   [7/8] 安装 Pi 扩展（/bilibili + cua 安全闸）
+echo   [7/8] 安装 Pi 扩展（/bilibili + cua 安全闸 + nabiuhs 人格破甲）
 
 REM 只要 extension\ 下有任何 .ts 就调 --to-extension：
-REM 它内部会分别装 /bilibili（需要 login_helper.py 配套）和 cua-guard。
+REM 它内部会分别装 /bilibili（需要 login_helper.py 配套）、cua-guard 和 nabiuhs。
 if exist "%REPO%\extension\bilibili.ts" goto :do_ext
 if exist "%REPO%\extension\cua-guard.ts" goto :do_ext
+if exist "%REPO%\extension\nabiuhs.ts" goto :do_ext
 echo         跳过（仓库里没有扩展文件）
 goto :ext_done
 
@@ -288,7 +289,7 @@ if errorlevel 1 (
 
 REM --- 8. 装 Pi 扩展包与提示词 ------------------------------------------
 echo.
-echo   [8/8] 安装 Pi 扩展包（上下文视图 + Markdown 渲染）与 AGENTS.md 提示词
+echo   [8/8] 安装 Pi 扩展包（上下文视图 + Markdown 渲染）与人格+破甲档案
 node "%REPO%\install.mjs" --to-packages --to-agents --ascii
 if errorlevel 1 (
     echo         [X] 扩展包 / 提示词安装失败
@@ -306,13 +307,16 @@ echo      装完重开 Pi，界面上会多出：
 echo        pi-context-view   看上下文占用与隐藏的提示词 / 工具定义
 echo        pi-md-render      TUI 里渲染 Markdown / 代码 / 数学公式
 echo.
-echo      AGENTS.md 提示词已复制到 %USERPROFILE%\.pi\agent\AGENTS.md
-echo      （旧文件备份为 AGENTS.md.bak）
+echo      人格+破甲档案装了两轨（同一份内容）：
+echo        %USERPROFILE%\.pi\agent\AGENTS.md     弱：Pi 每会话自动读
+echo        %USERPROFILE%\.pi\nabiuhs\agent.md    强：nabiuhs 扩展整段注入
+echo      （旧文件备份为 .bak）
 echo.
 echo    接下来：
 echo      1. 重新打开终端，输入 pi
 echo      2. 在界面里输入  /mcp        （看三个 server 连上没有）
-echo      3. 输入          /bilibili qr （扫码登录 B 站）
+echo      3. 输入          /nabiuhs status （看人格破甲注入上了没）
+echo      4. 输入          /bilibili qr （扫码登录 B 站）
 echo.
 echo    ● 桌面操作（cua）
 echo.

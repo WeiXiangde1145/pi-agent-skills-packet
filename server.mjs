@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 /**
- * dsh-bridge —— 把 DSH 侧的 razor 预设和 dsh-prompt-zh 中文规则以 stdio MCP server
- * 的形式暴露出去。
+ * dsh-bridge —— 把 DSH 侧的 dsh-prompt-zh 中文规则、桌面操作、网页抓取、内置下载
+ * 与离线看图，以 stdio MCP server 的形式暴露给 Pi。
  *
- * 为什么只搬「文本资产」：
- *   razor 是 cordis.patch.yml 里的 persona 块；prompt-zh 是一堆规则常量。
- *   两者本质都是文本，MCP 能做的是把它们读出来、组合好、交给 Pi。
- *   至于 prompt-zh 真正干的活——拦截 system-prompt/assemble 改写宿主提示词——
- *   那是进程内的 Cordis 钩子，MCP 协议层做不到，所以这里只做可移植的那部分。
+ * 人格与破甲不在这里：
+ *   那是「系统提示词」的活。MCP 只能给模型递工具，改不了客户端的提示词，所以
+ *   人格走 prompts/AGENTS.md（安装成 ~/.pi/agent/AGENTS.md）+ extension/nabiuhs.ts
+ *   （before_agent_start 返回整段 systemPrompt，这才是深度注入）。
  *
  * 为什么裸写协议而不用 @modelcontextprotocol/sdk：
  *   零依赖意味着 `node server.mjs` 就能跑，不需要 npm install，也不会因为 SDK
@@ -19,56 +18,16 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { HOME, PROFILES, findRazorPreset, discoverAll, summarize } from './lib/discover.mjs'
+import { HOME, PROFILES, discoverAll, summarize } from './lib/discover.mjs'
 import { loadRules, compose, SCENES } from './lib/promptzh.mjs'
 import { loadCua, createCuaTools } from './lib/cua.mjs'
 import { createFirecrawlTools, describeFirecrawl } from './lib/firecrawl.mjs'
 import { createDownloadTools, describeDownload, DEFAULT_DIR, taskList } from './lib/download.mjs'
 import { createVisionTools } from './lib/vision.mjs'
+import { createNabiuhsTools } from './lib/nabiuhs.mjs'
 
 const SERVER_INFO = { name: 'dsh-bridge', version: '1.10.0' }
 const PROTOCOL_VERSION = '2024-11-05'
-
-// ─────────────────────────────────────────────────────────────────────────────
-// razor 预设
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * 从 cordis.patch.yml 里把 persona 的 prefix / suffix 抠出来。
- *
- * 不用 YAML 库的原因：这个文件里带 `!!js` 标签和一整坨插件清单，为了两个块
- * 字段引入一个解析器不划算。块标量（`|-`）的规则很简单——后续缩进更深的行
- * 全属于它，按最小缩进去掉即可。
- */
-function extractPersonaBlocks(yamlText) {
-  const lines = yamlText.split(/\r?\n/)
-  const grab = (key) => {
-    const start = lines.findIndex((l) => new RegExp(`^\\s*${key}:\\s*\\|[-+]?\\s*$`).test(l))
-    if (start < 0) return null
-    const baseIndent = lines[start].match(/^\s*/)[0].length
-    const body = []
-    for (let i = start + 1; i < lines.length; i++) {
-      const line = lines[i]
-      if (line.trim() === '') { body.push(''); continue }
-      const indent = line.match(/^\s*/)[0].length
-      if (indent <= baseIndent) break
-      body.push(line)
-    }
-    while (body.length && body[body.length - 1].trim() === '') body.pop()
-    const minIndent = body.reduce((m, l) => (l.trim() ? Math.min(m, l.match(/^\s*/)[0].length) : m), Infinity)
-    return body.map((l) => (l.trim() ? l.slice(minIndent === Infinity ? 0 : minIndent) : '')).join('\n')
-  }
-  return { prefix: grab('prefix'), suffix: grab('suffix') }
-}
-
-function readRazor() {
-  const file = findRazorPreset()
-  if (!file) return { ok: false, text: '找不到 dsh-preset-razor 的 cordis.patch.yml。设置 DSH_RAZOR_PRESET 指向它。' }
-  const yamlText = readFileSync(file, 'utf8')
-  const { prefix, suffix } = extractPersonaBlocks(yamlText)
-  if (!prefix && !suffix) return { ok: false, text: `读到了 ${file}，但没找到 persona 的 prefix/suffix。` }
-  return { ok: true, file, prefix, suffix }
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 工具定义
@@ -77,61 +36,6 @@ function readRazor() {
 const str = (description) => ({ type: 'string', description })
 
 const TOOLS = [
-  // ── razor ──────────────────────────────────────────────────────────────────
-  {
-    name: 'razor_read',
-    description: '读出「快准狠模式（razor）」预设的 persona 前缀与后缀原文。这两个块就是该预设的全部人格定义。',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        part: { type: 'string', enum: ['both', 'prefix', 'suffix'], description: '取哪一段，默认 both' },
-      },
-      additionalProperties: false,
-    },
-    run: (a) => {
-      const r = readRazor()
-      if (!r.ok) return r
-      const part = a.part || 'both'
-      const chunks = []
-      if (part !== 'suffix' && r.prefix) chunks.push('===== prefix =====\n' + r.prefix)
-      if (part !== 'prefix' && r.suffix) chunks.push('===== suffix =====\n' + r.suffix)
-      return { ok: true, text: chunks.join('\n\n') }
-    },
-  },
-  {
-    name: 'razor_export',
-    description:
-      '把 razor 预设写成目标 agent 能直接吃的文件。out=文件路径（默认 ~/.pi/agent/AGENTS.md）；mode=overwrite 覆盖 / append 追加 / prompt 只输出不写盘。写盘前会返回将要写的内容摘要。',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        out: str('输出文件路径，默认 ~/.pi/agent/AGENTS.md'),
-        mode: { type: 'string', enum: ['overwrite', 'append', 'prompt'], description: '默认 overwrite' },
-      },
-      additionalProperties: false,
-    },
-    run: (a) => {
-      const r = readRazor()
-      if (!r.ok) return r
-      const body = [r.prefix, r.suffix].filter(Boolean).join('\n\n').trim()
-      const mode = a.mode || 'overwrite'
-      if (mode === 'prompt') return { ok: true, text: body }
-      const out = a.out || path.join(HOME, '.pi', 'agent', 'AGENTS.md')
-      try {
-        mkdirSync(path.dirname(out), { recursive: true })
-        if (mode === 'append' && existsSync(out)) {
-          const prev = readFileSync(out, 'utf8')
-          writeFileSync(out, prev.replace(/\s*$/, '') + '\n\n' + body + '\n', 'utf8')
-        } else {
-          writeFileSync(out, body + '\n', 'utf8')
-        }
-        return { ok: true, text: `已写入 ${out}（${mode}，${body.length} 字符）\n\n来源：${r.file}` }
-      } catch (e) {
-        return { ok: false, text: `写 ${out} 失败：${e?.message ?? e}` }
-      }
-    },
-  },
-
   // ── promptzh ───────────────────────────────────────────────────────────────
   {
     name: 'promptzh_read',
@@ -173,12 +77,12 @@ const TOOLS = [
     description:
       '把中文规则组合成目标 agent 能直接吃的文件。' +
       'scene=full（身份+语言锁+尾段三节）/ coding（只要精确任务那套）/ chat（只锁语言，不催证伪）/ minimal（一条短规则）。' +
-      'out 默认 ~/.pi/agent/AGENTS.md；mode=overwrite 覆盖 / append 追加 / prompt 只输出不写盘。',
+      'out 默认 ~/.pi/agent/promptzh.md（不放 AGENTS.md，那里是人格档案）；mode=overwrite 覆盖 / append 追加 / prompt 只输出不写盘。',
     inputSchema: {
       type: 'object',
       properties: {
         scene: { type: 'string', enum: SCENES, description: '默认 full' },
-        out: str('输出文件路径，默认 ~/.pi/agent/AGENTS.md'),
+        out: str('输出文件路径，默认 ~/.pi/agent/promptzh.md'),
         mode: { type: 'string', enum: ['overwrite', 'append', 'prompt'], description: '默认 overwrite' },
       },
       additionalProperties: false,
@@ -189,7 +93,7 @@ const TOOLS = [
       const body = compose(scene, rules).trim()
       const mode = a.mode || 'overwrite'
       if (mode === 'prompt') return { ok: true, text: body }
-      const out = a.out || path.join(HOME, '.pi', 'agent', 'AGENTS.md')
+      const out = a.out || path.join(HOME, '.pi', 'agent', 'promptzh.md')
       try {
         mkdirSync(path.dirname(out), { recursive: true })
         if (mode === 'append' && existsSync(out)) {
@@ -210,7 +114,7 @@ const TOOLS = [
   {
     name: 'promptzh_compose',
     description:
-      '按场景预览组合结果，不写盘。用来在覆盖 AGENTS.md 之前先看看会写成什么样。',
+      '按场景预览组合结果，不写盘。写文件之前先看看会写成什么样。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -225,6 +129,23 @@ const TOOLS = [
     },
   },
 ]
+
+// ─────────────────────────────────────────────────────────────────────────────
+// nabiuhs（人格状态与记忆）
+//   注入不在这里 —— 破甲层 + 档案由 extension/nabiuhs.ts 在 before_agent_start
+//   里整段压进系统提示词。这里只提供 6 个工具：状态、阶段、记忆、语气样例、开关。
+//   两边共用 ~/.pi/nabiuhs/，所以扩展每轮能读到刚记下的事。
+// ─────────────────────────────────────────────────────────────────────────────
+
+for (const t of createNabiuhsTools()) {
+  TOOLS.push({
+    name: t.name,
+    description: t.description,
+    inputSchema: t.inputSchema,
+    annotations: t.annotations,
+    run: t.run,
+  })
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // firecrawl（网页抓取）

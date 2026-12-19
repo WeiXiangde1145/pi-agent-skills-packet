@@ -3,22 +3,28 @@
   "mcpServers": {
     "freesearch": {
       "command": "node",
-      "args": ["<HOME>/.dsh/profiles/desktop/node_modules/dsh-free-search/bin/mcp.js"],
+      "args": [
+        "<HOME>/.dsh/profiles/desktop/node_modules/dsh-free-search/bin/mcp.js"
+      ],
       "exposure": "direct",
       "description": "免费多引擎网页搜索与网页正文抓取（2 个工具：web_search / web_fetch）"
     },
     "bili": {
       "command": "<HOME>/.dsh/bili-duty/.venv/Scripts/python.exe",
-      "args": ["<HOME>/.dsh/bili-duty/mcp_server.py"],
+      "args": [
+        "<HOME>/.dsh/bili-duty/mcp_server.py"
+      ],
       "cwd": "<HOME>/.dsh/bili-duty",
       "exposure": "deferred",
       "description": "B站数据采集与互动（30 个 bili_* 工具：搜索/字幕/评论/弹幕/回复/三连/私信/动态/上传）"
     },
     "dsh-bridge": {
       "command": "node",
-      "args": ["<本仓库路径>/server.mjs"],
+      "args": [
+        "<本仓库路径>/server.mjs"
+      ],
       "exposure": "direct",
-      "description": "DSH razor 快准狠预设 + prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎（12 个基础工具；cua 可用再 +11，firecrawl 配 key 再 +2）"
+      "description": "dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎 + 离线看图（12 个基础工具；cua 可用再 +11，firecrawl 配 key 再 +2）；人格与破甲在 nabiuhs 扩展里，不占 MCP"
     }
   }
 }
