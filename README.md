@@ -4,7 +4,7 @@
 
 Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块；DSH 跑在 [cordis](https://github.com/cordisjs/core) 上，插件是 `dsh.bundle.patch` 注入。两套框架没有交集，插件包互相装不上。**MCP 是两边唯一都讲的语言**，所以走桥。
 
-七块能力，合计 **50 个工具**（cua 只在 Windows + `npm install` 后多 11 个；firecrawl 配 key 再 +2）：
+八块能力，合计 **56 个工具**（cua 只在 Windows + `npm install` 后多 11 个；firecrawl 配 key 再 +2）：
 
 | 能力 | 来源 | 接入方式 | 工具数 |
 |---|---|---|---|
@@ -14,15 +14,17 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 | **cua（桌面操作）** | `dsh-cua`（已 vendor） | **本仓库 `server.mjs`** 直调 Win32 | 11 |
 | **firecrawl（网页抓取）** | [Firecrawl](https://firecrawl.dev) 官方 API | **本仓库 `server.mjs`** 走 HTTPS | 2（配 key 4） |
 | **download（下载引擎）** | 自研，Node 原生 http/https | **本仓库 `lib/download.mjs`** | 5 |
+| **yunx（网盘解析 + 下载）** | 自研（仿 YunX-Desktop） | **本仓库 `lib/yunx.mjs`** 解析 + 调 download 引擎 | 6 |
 | **vision（离线看图）** | RapidOCR + WD14 | **本仓库 `lib/vision/`** 走 Python 子进程 | 2 |
 | **nabiuhs（人格状态）** | 本仓库档案 + 扩展 | **本仓库 `lib/nabiuhs.mjs`** 管阶段与记忆；注入由扩展做 | 6 |
 
-除了这 50 个 MCP 工具，仓库里还有五样不走 MCP 的东西：
+除了这 56 个 MCP 工具，仓库里还有五样不走 MCP 的东西：
 
 - **`pi-context-view` + `pi-md-render` 扩展包** —— 上下文占用可视化 + TUI 里渲染 Markdown / 代码 / 公式，装进 Pi 的 `packages`，见 [Pi 扩展包](#pi-扩展包pi-context-view--pi-md-render)
 - **`nabiuhs` 人格 + 破甲** —— `prompts/AGENTS.md` 档案装两条轨（`~/.pi/agent/AGENTS.md` 弱读 + `~/.pi/shezhi/agent.md` 强注入），`extension/nabiuhs.ts` 在 `before_agent_start` 里整段改写系统提示词，另一侧的 `nabiuhs_*` MCP 工具管关系阶段与记忆，见 [人格与破甲](#人格与破甲nabiuhs)
 - **`/bilibili` 扩展** —— 扫码登录用，原因见 [MCP 和扩展，各管什么](#mcp-和扩展各管什么)
 - **`cua-guard` 扩展** —— 桌面操作的确认闸，**默认关**，需要时一句话打开，见 [cua：把鼠标交出去之前](#cua把鼠标交出去之前)
+- **`/yunx` 扩展** —— 用系统默认浏览器打开网盘登录页，登录后自动导入本机浏览器 cookie，见 [Pi 扩展：/yunx 网盘入口](#pi-扩展yunx-网盘入口)
 
 ---
 
@@ -78,11 +80,11 @@ dsh-free-search/package.json
 [4/8] 探测环境：node / bili 的 Python / cua 依赖 / 已有配置
 [5/8] 注入 MCP 配置，缺 B 站依赖就补装
 [6/8] 装 cua 依赖（koffi / jpeg-js），已经装过就跳过
-[7/8] 装 Pi 扩展：/bilibili + cua 安全闸 + nabiuhs（人格破甲强注入）
+[7/8] 装 Pi 扩展：/bilibili + cua 安全闸 + nabiuhs（人格破甲强注入）+ /yunx（网盘入口）
 [8/8] 装 Pi 扩展包（pi-context-view + pi-md-render）与人格+破甲档案（双轨）
 ```
 
-**全部装完，`pi` 里就有 61 个工具**（Windows 上 cua 那 11 个；firecrawl 配 key 再 +2）。第 6 步失败不算装坏——
+**全部装完，`pi` 里就有 67 个工具**（Windows 上 cua 那 11 个；firecrawl 配 key 再 +2）。第 6 步失败不算装坏——
 cua 整块跳过，promptzh / download / vision / freesearch / bili 照常，重跑一次本脚本即可补上。
 
 **为什么要求先启动 Pi**：同一台机器可能装了多个 Pi（npm 全局、pnpm、绿色版）。只有看正在跑的那个进程，才知道你现在用的到底是哪个，不至于把配置写到另一个上去。
@@ -188,13 +190,13 @@ cp ./mcp.json ~/.pi/agent/mcp.json
 
 ### 第 3.5 步：装 Pi 扩展（可选，但人格注入要它）
 
-一次装三个：`/bilibili`（扫码登录）、`cua-guard`（桌面操作确认闸）、`nabiuhs`（人格 + 破甲强注入）。
+一次装四个：`/bilibili`（扫码登录）、`cua-guard`（桌面操作确认闸）、`nabiuhs`（人格 + 破甲强注入）、`/yunx`（网盘入口：打开登录页 + 导入 cookie）。
 
 ```bash
 node install.mjs --to-extension
 ```
 
-装到 `~/.pi/agent/extensions/{pi-bili,cua-guard,nabiuhs}/`，Pi 里 `/reload` 生效。详见 [Pi 扩展](#pi-扩展bilibili-扫码登录) 与 [人格与破甲](#人格与破甲nabiuhs)。
+装到 `~/.pi/agent/extensions/{pi-bili,cua-guard,nabiuhs,yunx}/`，Pi 里 `/reload` 生效。详见 [Pi 扩展](#pi-扩展bilibili-扫码登录)、[人格与破甲](#人格与破甲nabiuhs) 与 [Pi 扩展：/yunx 网盘入口](#pi-扩展yunx-网盘入口)。
 
 ### 第 3.6 步：装界面扩展包与人格档案（可选）
 
@@ -211,7 +213,7 @@ node install.mjs --to-agents     # 人格+破甲档案，双轨：AGENTS.md（�
 pi mcp list
 ```
 
-应该看到三个 server 都连上，工具数为 `2 / 30 / 18`（cua 不可用时 18，可用时 29；firecrawl 配了 key 再 `+2`）。
+应该看到三个 server 都连上，工具数为 `2 / 30 / 24`（cua 不可用时 24，可用时 35；firecrawl 配了 key 再 `+2`）。
 
 进 Pi 后用 `/mcp` 看每个 server 的状态、工具清单、exposure，也能单独启停。
 
@@ -414,6 +416,32 @@ DL_INSECURE=1
 > **为什么不用现成的下载器**：为了下个文件去挂个 GUI 应用太蠢了——它得开着、窗口会抢焦点、
 > 进度只能靠读它自己的 SQLite 猜、被墙了还没法换源。这件事 Node 原生就能干得干干净净。
 
+### dsh-bridge — yunx（6，网盘解析 + 下载）
+
+把「云析 YunX」那套「浏览器登录网盘 → 解析分享链接 → 拿直链 → 下载」的链路搬进 Pi：
+网盘登录页用系统默认浏览器打开，cookie 存在本地罐，解析出直链后交给上面的 download 引擎
+（Range 多段并发 + 续传）下载。
+
+| 工具 | 说明 |
+|---|---|
+| `yunx_login` | 打开网盘登录页并导入 cookie。`mode=auto` 从本机 Chrome/Edge/Brave 导入（Windows DPAPI 解密），`mode=paste` 手动粘 Cookie 字符串 |
+| `yunx_list_accounts` | 列出支持的网盘、本地 cookie 状态、哪些已有解析器 |
+| `yunx_logout` | 清掉某个网盘（或全部）的 cookie |
+| `yunx_resolve` | 解析分享链接，返回文件名和直链（不下载） |
+| `yunx_download` | 解析 → 拿直链 → 调内置下载引擎（自动带该网盘 cookie + referer） |
+| `yunx_set_resolver` | 给某个网盘注册自定义解析器（Node 模块路径），补内置没覆盖的网盘 |
+
+支持的网盘：蓝奏云（含 `lanzoux/lanzoui/lanzouw/lanzouy/lanzoun` 分站，**免登录**、内置解析器）、
+蓝奏云优享版、夸克、UC、百度、迅雷、123、115、139、光鸭云盘（登录页 + cookie 罐 + 解析器接口已备好，
+解析器本身待补，可用 `yunx_set_resolver` 自己接）。
+
+Cookie 罐在 `~/.pi/yunx/cookies.json`（`chmod 600`，环境变量 `YUNX_DIR` 可改目录）。
+Windows 上导入用 `node:sqlite` 读浏览器 Cookie 库 + PowerShell 调 DPAPI 解 key + AES-256-GCM 解密，
+不依赖任何 npm 包；非 Windows 平台走 `yunx_login` 的 `mode=paste` 手动粘贴。
+
+> **设计取舍**：网盘解析接口是逆向出来的、易变，所以只内置一个能跑通的蓝奏云做参考实现；
+> 其余网盘留接口（`yunx_set_resolver`）而不是把不稳定的逆向细节硬写死。
+
 ---
 
 ## Pi 扩展：/bilibili 扫码登录
@@ -462,6 +490,37 @@ login_helper.py   扫码登录的 Python 帮手
 ### 踩过的坑
 
 **`exit` 事件不等于输出读完了。** 子进程在「已有凭证」时会吐一条 `already_logged_in` 就秒退，用 `child.on('exit')` 判定会读漏那条记录，表现为「明明登录了却提示失败」。必须用 `child.on('close')`，它等 stdio 流真正关闭。
+
+## Pi 扩展：/yunx 网盘入口
+
+`/yunx` 是网盘那套能力的**用户入口**：登录页要人用浏览器点，cookie 也要在登录之后才能导出来，
+这两件事不适合让模型代劳。命令在 `extension/yunx.ts`，装到 `~/.pi/agent/extensions/yunx/index.ts`。
+
+| 命令 | 干什么 |
+|---|---|
+| `/yunx` 或 `/yunx list` | 看支持的网盘、本地 cookie 状态、用法 |
+| `/yunx open <网盘>` | 用系统默认浏览器打开该网盘的登录页（Windows `start` / macOS `open` / Linux `xdg-open`） |
+| `/yunx login <网盘>` | 打开登录页 → 你在浏览器里登录完点确认 → 自动从本机 Chrome/Edge/Brave 导入该网盘的 cookie |
+| `/yunx status` | 看 cookie 罐状态（每个网盘存了几个 cookie） |
+| `/yunx logout [网盘]` | 清掉该网盘（或全部）的 cookie，会二次确认 |
+| `/yunx <网盘>` | 等价于 `/yunx open <网盘>` |
+
+典型流程：
+
+```
+/yunx open lanzou        # 或者 /yunx lanzou；蓝奏云分享链接免登录也能解析
+# 登录完：
+/yunx login baidu        # 打开百度网盘登录页 → 登录完确认 → 自动导 cookie
+# 然后把分享链接发给 agent：
+下载这个链接 https://pan.baidu.com/s/xxxx
+→ agent 调 yunx_resolve / yunx_download → 内置引擎带 cookie 下载
+```
+
+扩展是**自包含**的（网盘表 + cookie 罐 + Windows DPAPI 导入都在一个 `index.ts` 里），
+因为装到 `~/.pi/agent/extensions/yunx/` 后相对 import 仓库的 `lib/yunx.mjs` 会失效。
+两边共用同一个 cookie 罐 `~/.pi/yunx/cookies.json`，所以扩展导完 cookie，MCP 工具直接能读到。
+
+参数补全用 `getArgumentCompletions`：输入 `/yunx ` 会列出子命令 + 网盘 key，输入 `/yunx open ` 只列网盘 key。
 
 ## cua：把鼠标交出去之前
 
@@ -686,15 +745,16 @@ cua 是**两块拼起来**的最典型例子：光有 MCP，模型想点就点�
 ```bash
 node probe/selftest.mjs   # initialize + tools/list + 几个只读工具
 node probe/probe.mjs      # 只测 freesearch / bili 两个原生 server
+node test/yunx-probe.mjs  # /yunx 扩展 + lib/yunx.mjs 基础函数（零依赖，直接吃 .ts）
 ```
 
 实测输出：
 
 ```
-dsh-bridge ready | promptzh=... | freesearch=... | bili=... | cua=... | firecrawl=nokey | firecrawl=2 | download=5
-serverInfo: {"name":"dsh-bridge","version":"1.10.0"}
-tools: 18
-  promptzh_read ... nabiuhs_status ... nabiuhs_remember ... firecrawl_scrape ... download_file ... tag_image
+dsh-bridge ready | promptzh=... | freesearch=... | bili=... | cua=... | firecrawl=nokey | firecrawl=2 | download=5 | yunx=10 pans, 2 resolvers
+serverInfo: {"name":"dsh-bridge","version":"1.11.0"}
+tools: 24
+  promptzh_read ... nabiuhs_status ... nabiuhs_remember ... firecrawl_scrape ... download_file ... yunx_download ... tag_image
 ```
 
 下载引擎单独验一下（不装 Pi 也能跑）：
@@ -769,6 +829,9 @@ Pi 里跑 `/reload`，或者直接重开。
 - **firecrawl 抓的是公网内容**：它没有你的登录态，需要登录的后台（网盘、后台管理、付费墙内容）抓不到，会拿到登录页
 - **firecrawl 免 key 有每日限额**：按 IP 算，超了返回 429。而且是别人的服务，抓什么、抓多少都受它条款约束
 - **firecrawl 的 `crawl` 很烧 credits**：一个站点动辄几十上百页，`limit` 不写清楚就直接扣
+- **yunx 只内置了蓝奏云解析器**：免登录分享链接 → 直链能跑通；夸克/UC/百度/迅雷/123/115/139/光鸭只备了登录页 + cookie 罐 + `yunx_set_resolver` 接口，解析器本身没内置（逆向接口易变，不硬写）
+- **yunx 的浏览器 cookie 自动导入只支持 Windows**：靠 DPAPI 解 `os_crypt.encrypted_key`；macOS / Linux 走 `yunx_login` 的 `mode=paste` 手动粘贴
+- **yunx 的 cookie 是明文本地文件**：`~/.pi/yunx/cookies.json`（`chmod 600`），别提交进仓库、别外传
 - **`install.bat` 是 GBK + CRLF 的**：改成 UTF-8 或加 BOM 会在 cmd 里乱码。里面也不能出现 `─` 这类 GBK 编不了的字符，cmd 会从那一行起解析错位，把注释当命令执行
 
 ---

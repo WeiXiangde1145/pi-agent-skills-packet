@@ -253,8 +253,8 @@ servers['dsh-bridge'] = {
   args: [path.join(TO_RUNTIME ? RUNTIME_DIR : HERE, 'server.mjs')],
   exposure: 'direct',
   description: desc(
-    'dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎 + 离线看图（12 个基础工具；cua 可用时再 +11，firecrawl 配 key 再 +2）——人格与破甲由 nabiuhs 扩展强注入，不在这层',
-    'prompt-zh rules + cua desktop control + firecrawl web scraping + built-in download engine + offline vision (OCR + WD14 anime tagger) (12 base tools; +11 when cua ready, +2 more with a firecrawl key) -- persona + breach layer are injected by the nabiuhs extension, not here'
+    'dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎 + yunx 网盘解析 + 离线看图（24 个基础工具；cua 可用时再 +11，firecrawl 配 key 再 +2）——人格与破甲由 nabiuhs 扩展强注入，不在这层',
+    'prompt-zh rules + cua desktop control + firecrawl web scraping + built-in download engine + yunx cloud-drive resolver + offline vision (OCR + WD14 anime tagger) (24 base tools; +11 when cua ready, +2 more with a firecrawl key) -- persona + breach layer are injected by the nabiuhs extension, not here'
   ),
 }
 
@@ -272,8 +272,8 @@ if (!WRITE && !TO_EXT && !TO_PACKAGES && !TO_AGENTS && !TO_VISION && !TO_RUNTIME
     'add --write to write ./mcp.json, add --to-pi to also install to ~/.pi/agent/mcp.json')
   say('加 --to-runtime 把运行副本复制到 ~/.pi/dsh-bridge（--to-pi 自动包含）',
     'add --to-runtime to copy the runtime into ~/.pi/dsh-bridge (implied by --to-pi)')
-  say('加 --to-extension 安装 /bilibili、cua-guard、nabiuhs 三个扩展到 ~/.pi/agent/extensions/',
-    'add --to-extension to install /bilibili, cua-guard and nabiuhs extensions')
+  say('加 --to-extension 安装 /bilibili、cua-guard、nabiuhs、/yunx 四个扩展到 ~/.pi/agent/extensions/',
+    'add --to-extension to install /bilibili, cua-guard, nabiuhs and /yunx extensions')
   say('加 --to-packages 把 pi-context-view / pi-md-render 装进 ~/.pi/agent/settings.json 的 packages',
     'add --to-packages to install pi-context-view / pi-md-render into settings.json packages')
   say('加 --to-agents 装人格+破甲档案：prompts/AGENTS.md → ~/.pi/agent/AGENTS.md（弱）与 ~/.pi/shezhi/agent.md（强注入源）',
@@ -453,6 +453,26 @@ if (TO_EXT) {
   } else {
     say('\n⚠️ 没找到 extension/nabiuhs.ts，强注入跳过（AGENTS.md 仍然生效）。',
       '\n!! extension/nabiuhs.ts not found, strong injection skipped (AGENTS.md still applies).')
+  }
+
+  // ── yunx：/yunx 网盘入口（打开登录页 + 导入 cookie）─────────────────────
+  const yunxSrc = path.join(HERE, 'extension', 'yunx.ts')
+  if (existsSync(yunxSrc)) {
+    const yunxDir = path.join(HOME, '.pi', 'agent', 'extensions', 'yunx')
+    mkdirSync(yunxDir, { recursive: true })
+    const yunxDest = path.join(yunxDir, 'index.ts')
+    if (existsSync(yunxDest)) copyFileSync(yunxDest, yunxDest + '.bak')
+    copyFileSync(yunxSrc, yunxDest)
+    say(`\n已安装 yunx 扩展到 ${yunxDir}`, `\ninstalled yunx extension at ${yunxDir}`)
+    say('  /yunx open <网盘> | login <网盘> | status | logout [网盘]',
+      '  /yunx open <pan> | login <pan> | status | logout [pan]')
+    say('  登录后 agent 用 yunx_resolve / yunx_download 解析直链并下载',
+      '  after login the agent resolves direct links via yunx_resolve / yunx_download')
+    say('  cookie 罐：~/.pi/yunx/cookies.json（Windows 自动从 Chrome/Edge 导入）',
+      '  cookie jar: ~/.pi/yunx/cookies.json (auto-imported from Chrome/Edge on Windows)')
+  } else {
+    say('\n⚠️ 没找到 extension/yunx.ts，/yunx 跳过。',
+      '\n!! extension/yunx.ts not found, /yunx skipped.')
   }
 }
 

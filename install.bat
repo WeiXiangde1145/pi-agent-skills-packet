@@ -9,7 +9,7 @@ REM  流程：
 REM    1. 找正在运行的 Pi 进程（必须先在跑，否则不知道你用的是哪个 Pi）
 REM    2. 记下它的路径，然后把它关掉（不关的话它会一边跑一边覆盖 mcp.json）
 REM    3. 探测本机环境（node / bili 的 Python / 已有配置）
-REM    4. 注入 MCP 配置 + 补依赖 + 装 /bilibili 扩展
+REM    4. 注入 MCP 配置 + 补依赖 + 装 Pi 扩展（/bilibili、/yunx 等）
 REM    5. 让你重新启动 Pi 验证
 REM
 REM  为什么要先启动 Pi：
@@ -275,10 +275,10 @@ if "%CUA_CORE%"=="1" (
 
 REM --- 7. 装 Pi 扩展 ---------------------------------------------------------
 echo.
-echo   [7/8] 安装 Pi 扩展（/bilibili + cua 安全闸 + nabiuhs 人格破甲）
+echo   [7/8] 安装 Pi 扩展（/bilibili + cua 安全闸 + nabiuhs 人格破甲 + /yunx 网盘入口）
 
 REM 只要 extension\ 下有任何 .ts 就调 --to-extension：
-REM 它内部会分别装 /bilibili（需要 login_helper.py 配套）、cua-guard 和 nabiuhs。
+REM 它内部会分别装 /bilibili（需要 login_helper.py 配套）、cua-guard、nabiuhs 和 /yunx。
 if exist "%REPO%\extension\bilibili.ts" goto :do_ext
 if exist "%REPO%\extension\cua-guard.ts" goto :do_ext
 if exist "%REPO%\extension\nabiuhs.ts" goto :do_ext
@@ -327,6 +327,7 @@ echo      1. 重新打开终端，输入 pi
 echo      2. 在界面里输入  /mcp        （看三个 server 连上没有）
 echo      3. 输入          /nabiuhs status （看人格破甲注入上了没）
 echo      4. 输入          /bilibili qr （扫码登录 B 站）
+echo      5. 输入          /yunx         （网盘入口：open/login 打开登录页并导入 cookie）
 echo.
 echo    ● 桌面操作（cua）
 echo.

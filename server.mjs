@@ -23,10 +23,11 @@ import { loadRules, compose, SCENES } from './lib/promptzh.mjs'
 import { loadCua, createCuaTools } from './lib/cua.mjs'
 import { createFirecrawlTools, describeFirecrawl } from './lib/firecrawl.mjs'
 import { createDownloadTools, describeDownload, DEFAULT_DIR, taskList } from './lib/download.mjs'
+import { createYunxTools, describeYunx } from './lib/yunx.mjs'
 import { createVisionTools } from './lib/vision.mjs'
 import { createNabiuhsTools } from './lib/nabiuhs.mjs'
 
-const SERVER_INFO = { name: 'dsh-bridge', version: '1.10.0' }
+const SERVER_INFO = { name: 'dsh-bridge', version: '1.11.0' }
 const PROTOCOL_VERSION = '2024-11-05'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -170,6 +171,23 @@ for (const t of createFirecrawlTools()) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 for (const t of createDownloadTools()) {
+  TOOLS.push({
+    name: t.name,
+    description: t.description,
+    inputSchema: t.inputSchema,
+    annotations: t.annotations,
+    run: t.run,
+  })
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// yunx（网盘解析 + 下载）
+//   /yunx 扩展负责打开登录页 + 导入 cookie；这里负责解析分享链接、拿直链，
+//   再交给上面的 download 引擎带 cookie/header 下载。
+//   内置解析器：蓝奏云（免登录直链）；其余网盘走 yunx_set_resolver 自定义。
+// ─────────────────────────────────────────────────────────────────────────────
+
+for (const t of createYunxTools()) {
   TOOLS.push({
     name: t.name,
     description: t.description,
@@ -355,6 +373,7 @@ process.stdin.on('end', () => {
 
 const fc = describeFirecrawl()
 const dl = describeDownload()
+const yx = describeYunx()
 process.stderr.write(
-  `dsh-bridge ready | ${summarize(discoverAll())} | firecrawl=${fc.tools} | download=${dl.tools} (${DEFAULT_DIR})\n`
+  `dsh-bridge ready | ${summarize(discoverAll())} | firecrawl=${fc.tools} | download=${dl.tools} (${DEFAULT_DIR}) | yunx=${yx.pans.length} pans, ${yx.resolvers.length} resolvers\n`
 )
