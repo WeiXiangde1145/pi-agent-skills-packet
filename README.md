@@ -431,7 +431,8 @@ DL_INSECURE=1
 | `yunx_download` | 解析 → 拿直链 → 调内置下载引擎（自动带该网盘 cookie + referer） |
 | `yunx_set_resolver` | 给某个网盘注册自定义解析器（Node 模块路径），补内置没覆盖的网盘 |
 
-支持的网盘：蓝奏云（含 `lanzoux/lanzoui/lanzouw/lanzouy/lanzoun` 分站，**免登录**、内置解析器）、
+支持的网盘：蓝奏云（含 `lanzoux/lanzoui/lanzouw/lanzouy/lanzoun` 分站，**免登录**、内置解析器：
+页面直链 / `sign + websignkey → POST ajaxm.php` 标准流程 / 老版 `ajaxm.php?...` 三种分支都覆盖，失效分享和提取码有明确报错）、
 蓝奏云优享版、夸克、UC、百度、迅雷、123、115、139、光鸭云盘（登录页 + cookie 罐 + 解析器接口已备好，
 解析器本身待补，可用 `yunx_set_resolver` 自己接）。
 

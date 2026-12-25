@@ -107,6 +107,63 @@ check('cookie 罐读写', (() => {
   return got.phpdisk_info === 'zzz'
 })())
 
+// ── 蓝奏云解析器的两条分支（离线 fixture，mock fetch）──
+// 真实站点能连通（smoke 过「文件取消分享」页），但公网上没有可用的有效分享链接，
+// 所以 sign → ajaxm.php → 直链 这一段用假响应验证，确保字段名、拼装逻辑正确。
+const yunxResolve = lib.createYunxTools().find((t) => t.name === 'yunx_resolve')
+const realFetch = globalThis.fetch
+
+const SHARE_HTML = `<!DOCTYPE html><html><head><title>测试文件.apk</title></head><body>
+<input type="hidden" id="sign" name="sign" value="abc123signvalue" />
+<script>var websignkey = 'wk987654';</script>
+</body></html>`
+
+const CANCEL_HTML = `<html><body><div class="off">来晚啦...文件取消分享了</div></body></html>`
+
+function mockFetch({ share, ajax }) {
+  globalThis.fetch = async (u, opt = {}) => {
+    const url = String(u)
+    if (url.includes('/ajaxm.php')) {
+      const body = String(opt.body || '')
+      if (!body.includes('action=downprocess')) {
+        return new Response(JSON.stringify({ zt: 0, msg: 'bad form' }), { status: 200 })
+      }
+      return new Response(typeof ajax === 'string' ? ajax : JSON.stringify(ajax), { status: 200 })
+    }
+    return new Response(share, { status: 200 })
+  }
+}
+
+try {
+  // 分支 1：分享页直接给直链
+  mockFetch({
+    share: '<html><body><a href="https://down.example.net/pkg/app.apk">下载</a></body></html>',
+  })
+  const r1 = await yunxResolve.run({ url: 'https://www.lanzoux.com/iABCD1' })
+  check('分支1 页面内直链', r1.ok === true && r1.files?.[0]?.url === 'https://down.example.net/pkg/app.apk', r1.text?.slice(0, 60))
+
+  // 分支 2：标准 ajaxm 流程（sign + websignkey → POST → dom+url）
+  mockFetch({
+    share: SHARE_HTML,
+    ajax: { zt: 1, dom: 'https://cdn.example.org', url: '/file/abc123', inf: '12.5' },
+  })
+  const r2 = await yunxResolve.run({ url: 'https://www.lanzoux.com/iABCD2' })
+  check('分支2 ajaxm 直链', r2.ok === true && r2.files?.[0]?.url === 'https://cdn.example.org/file/abc123', r2.text?.slice(0, 80))
+  check('分支2 文件名取页面标题而非 inf', r2.files?.[0]?.name === '测试文件.apk', String(r2.files?.[0]?.name))
+
+  // 分支 3：失效分享
+  mockFetch({ share: CANCEL_HTML })
+  const r3 = await yunxResolve.run({ url: 'https://www.lanzoux.com/iABCD3' })
+  check('分支3 失效分享报错', r3.ok === false && r3.text.includes('取消分享'))
+
+  // 分支 4：ajaxm 返回 zt=0 带 msg
+  mockFetch({ share: SHARE_HTML, ajax: { zt: 0, msg: '密码错误' } })
+  const r4 = await yunxResolve.run({ url: 'https://www.lanzoux.com/iABCD4' })
+  check('分支4 接口失败带原因', r4.ok === false && r4.text.includes('密码错误'))
+} finally {
+  globalThis.fetch = realFetch
+}
+
 // 清理（只清临时目录；YUNX_DIR 指向 TMP，真实 cookie 罐不受影响）
 rmSync(TMP, { recursive: true, force: true })
 
