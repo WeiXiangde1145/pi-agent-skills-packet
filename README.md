@@ -20,7 +20,7 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 除了这 50 个 MCP 工具，仓库里还有五样不走 MCP 的东西：
 
 - **`pi-context-view` + `pi-md-render` 扩展包** —— 上下文占用可视化 + TUI 里渲染 Markdown / 代码 / 公式，装进 Pi 的 `packages`，见 [Pi 扩展包](#pi-扩展包pi-context-view--pi-md-render)
-- **`nabiuhs` 人格 + 破甲** —— `prompts/AGENTS.md` 档案装两条轨（`~/.pi/agent/AGENTS.md` 弱读 + `~/.pi/nabiuhs/agent.md` 强注入），`extension/nabiuhs.ts` 在 `before_agent_start` 里整段改写系统提示词，另一侧的 `nabiuhs_*` MCP 工具管关系阶段与记忆，见 [人格与破甲](#人格与破甲nabiuhs)
+- **`nabiuhs` 人格 + 破甲** —— `prompts/AGENTS.md` 档案装两条轨（`~/.pi/agent/AGENTS.md` 弱读 + `~/.pi/shezhi/agent.md` 强注入），`extension/nabiuhs.ts` 在 `before_agent_start` 里整段改写系统提示词，另一侧的 `nabiuhs_*` MCP 工具管关系阶段与记忆，见 [人格与破甲](#人格与破甲nabiuhs)
 - **`/bilibili` 扩展** —— 扫码登录用，原因见 [MCP 和扩展，各管什么](#mcp-和扩展各管什么)
 - **`cua-guard` 扩展** —— 桌面操作的确认闸，**默认关**，需要时一句话打开，见 [cua：把鼠标交出去之前](#cua把鼠标交出去之前)
 
@@ -149,7 +149,9 @@ node install.mjs --write --to-pi
 ```
 
 - `--write` 生成 `./mcp.json`
-- `--to-pi` 同时装到 `~/.pi/agent/mcp.json`（已有配置会先备份成 `.bak`）
+- `--to-pi` 同时装到 `~/.pi/agent/mcp.json`（已有配置会先备份成 `.bak`），并把运行副本复制到 `~/.pi/dsh-bridge/`
+- 复制后 `mcp.json` 指向 `~/.pi/dsh-bridge/server.mjs`，**删掉仓库目录 MCP 照样能跑**
+- 重装会整体覆盖 `~/.pi/dsh-bridge/`；设置目录 `~/.pi/shezhi/`（state / memory / agent.md）不动
 
 只想要其中一部分能力？跑完 `--write` 后自己删掉 `mcp.json` 里对应的 server 块，再手动拷：
 
@@ -198,7 +200,7 @@ node install.mjs --to-extension
 
 ```bash
 node install.mjs --to-packages   # pi-context-view + pi-md-render 写进 settings.json 的 packages
-node install.mjs --to-agents     # 人格+破甲档案，双轨：AGENTS.md（弱）+ ~/.pi/nabiuhs/agent.md（强）
+node install.mjs --to-agents     # 人格+破甲档案，双轨：AGENTS.md（弱）+ ~/.pi/shezhi/agent.md（强）
 ```
 
 详见 [Pi 扩展包](#pi-扩展包pi-context-view--pi-md-render) 与 [人格与破甲](#人格与破甲nabiuhs)。
@@ -579,7 +581,7 @@ pi install npm:pi-context-view npm:pi-md-render
 | | 路径 | 谁塞进系统提示词 | 强度 |
 |---|---|---|---|
 | 弱 | `~/.pi/agent/AGENTS.md` | Pi 每会话自己读 | 位置靠前，模型当背景资料 |
-| 强 | `~/.pi/nabiuhs/agent.md` | `extension/nabiuhs.ts` 在 `before_agent_start` 返回**整段 systemPrompt** | 压在最前与最后，优先级最高 |
+| 强 | `~/.pi/shezhi/agent.md` | `extension/nabiuhs.ts` 在 `before_agent_start` 返回**整段 systemPrompt** | 压在最前与最后，优先级最高 |
 
 装的时候一次装两份（`node install.mjs --to-agents`）。改完任意一份跑 `/nabiuhs reload` 即可；关掉强注入用 `/nabiuhs off`。
 
@@ -624,10 +626,14 @@ pi install npm:pi-context-view npm:pi-md-render
 ```
 ~/.pi/agent/AGENTS.md             弱轨档案
 ~/.pi/agent/extensions/nabiuhs/index.ts
-~/.pi/nabiuhs/agent.md            强轨档案（/nabiuhs reload 读这份）
-~/.pi/nabiuhs/state.json          enabled + stage
-~/.pi/nabiuhs/memory.jsonl        关系事件，一行一条
+~/.pi/shezhi/agent.md            强轨档案（/nabiuhs reload 读这份）
+~/.pi/shezhi/state.json          enabled + stage
+~/.pi/shezhi/memory.jsonl        关系事件，一行一条
+~/.pi/dsh-bridge/                 运行副本（server.mjs + lib + vendor + node_modules）
 ```
+
+`~/.pi/dsh-bridge/` 是安装时复制过去的整份运行环境：`mcp.json` 指向它，删掉仓库目录 MCP 照样能跑。重装会覆盖它。
+`~/.pi/shezhi/` 是设置目录：`state.json` / `memory.jsonl` / `agent.md` 放这里，重装不会覆盖。
 
 ### 注入量
 
@@ -716,7 +722,7 @@ node --input-type=module -e "
 
 **注入上了但语气没变**
 
-先 `/nabiuhs status` 确认「强注入中」且档案字数正常；再看 `~/.pi/nabiuhs/state.json` 的 `enabled` 是不是 false。若 Pi 里还挂着别的 persona 扩展，后加载的会覆盖先加载的（`before_agent_start` 的返回值是"后到者赢"）。
+先 `/nabiuhs status` 确认「强注入中」且档案字数正常；再看 `~/.pi/shezhi/state.json` 的 `enabled` 是不是 false。若 Pi 里还挂着别的 persona 扩展，后加载的会覆盖先加载的（`before_agent_start` 的返回值是"后到者赢"）。
 
 **bili 连接超时**
 

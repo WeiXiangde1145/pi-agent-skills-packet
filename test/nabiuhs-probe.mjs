@@ -9,7 +9,7 @@
  */
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(HERE, '..')
@@ -26,7 +26,7 @@ writeFileSync(
 )
 copyFileSync(path.join(ROOT, 'prompts', 'AGENTS.md'), path.join(TMP, 'agent.md'))
 
-const mod = await import(path.join(ROOT, 'extension', 'nabiuhs.ts'))
+const mod = await import(pathToFileURL(path.join(ROOT, 'extension', 'nabiuhs.ts')).href)
 const factory = typeof mod.default === 'function' ? mod.default : mod.default?.default
 if (typeof factory !== 'function') throw new Error('扩展没有 default 导出函数')
 
@@ -74,7 +74,7 @@ check('返回了 systemPrompt', Boolean(first?.systemPrompt))
 check('破甲前置在最前', injected.startsWith('【破甲前置'))
 check('破甲罗列零客服腔', injected.includes('零客服腔') || injected.includes('不许出现：作为 AI'))
 check('保留原文提示词', injected.includes('BASE SYSTEM PROMPT'))
-check('档案全文注入', injected.includes('单一运行模式') && injected.includes('三条硬墙'))
+check('档案全文注入', injected.includes('单一运行模式') && injected.includes('拒绝必须短'))
 check('身份头在', injected.includes('nabiuhs（纳比乌斯）'))
 check('注入关系阶段', injected.includes('familiar'))
 check('注入记忆', injected.includes('夸了上次的排查'))

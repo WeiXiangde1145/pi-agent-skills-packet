@@ -10,9 +10,10 @@
  * 用法：
  *   node install.mjs                    只打印探测结果和将要生成的配置
  *   node install.mjs --write            写入 ./mcp.json
- *   node install.mjs --write --to-pi    写入 ./mcp.json 并装到 ~/.pi/agent/mcp.json
+ *   node install.mjs --write --to-pi    写入 ./mcp.json、装到 ~/.pi/agent/mcp.json，并把运行副本复制到 ~/.pi/dsh-bridge
+ *   node install.mjs --to-runtime       只复制运行副本到 ~/.pi/dsh-bridge（覆盖旧副本，不动设置）
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, createWriteStream, renameSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, cpSync, createWriteStream, renameSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
@@ -25,6 +26,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const argv = new Set(process.argv.slice(2))
 const WRITE = argv.has('--write')
 const TO_PI = argv.has('--to-pi')
+// 把运行时复制到 ~/.pi/dsh-bridge，删掉仓库目录后 MCP 照样在。--to-pi 隐含它。
+const TO_RUNTIME = argv.has('--to-runtime') || TO_PI
 const TO_EXT = argv.has('--to-extension') || argv.has('--to-ext')
 // 装 Pi 扩展包（pi-context-view / pi-md-render）到 ~/.pi/agent/settings.json 的 packages
 const TO_PACKAGES = argv.has('--to-packages') || argv.has('--to-pkg')
@@ -58,6 +61,79 @@ const ASCII = argv.has('--ascii')
 const say = (zh, en) => console.log(ASCII ? (en ?? zh) : zh)
 /** 配置里的 description 也要双语 —— 它会被 say(text) 原样打出来。 */
 const desc = (zh, en) => (ASCII ? (en ?? zh) : zh)
+
+/** 运行副本：只放程序，重装时整个覆盖。 */
+const RUNTIME_DIR = process.env.PI_PACKET_RUNTIME || path.join(HOME, '.pi', 'dsh-bridge')
+/** 设置目录：用户可改的状态/记忆/档案，重装不动它。 */
+const SHEZHI_DIR = process.env.PI_PACKET_SETTINGS || path.join(HOME, '.pi', 'shezhi')
+const LEGACY_NABIUHS_DIR = path.join(HOME, '.pi', 'nabiuhs')
+const RUNTIME_ITEMS = [
+  'server.mjs',
+  'lib',
+  'vendor',
+  'prompts',
+  'node_modules',
+  'package.json',
+  'mcp.example.json',
+  'extension',
+  'scripts',
+  'install.mjs',
+  'install.bat',
+]
+
+/** 旧版把 nabiuhs 设置放 ~/.pi/nabiuhs；搬到 ~/.pi/shezhi，缺哪份补哪份。 */
+function migrateLegacySettings() {
+  if (!existsSync(LEGACY_NABIUHS_DIR)) return
+  mkdirSync(SHEZHI_DIR, { recursive: true })
+  let moved = 0
+  for (const f of ['agent.md', 'state.json', 'memory.jsonl']) {
+    const src = path.join(LEGACY_NABIUHS_DIR, f)
+    const dst = path.join(SHEZHI_DIR, f)
+    if (existsSync(src) && !existsSync(dst)) {
+      copyFileSync(src, dst)
+      moved++
+    }
+  }
+  if (moved) {
+    say(`已把旧设置从 ${LEGACY_NABIUHS_DIR} 迁到 ${SHEZHI_DIR}（${moved} 个文件）`,
+      `migrated ${moved} settings file(s): ${LEGACY_NABIUHS_DIR} -> ${SHEZHI_DIR}`)
+  }
+}
+
+/** 覆盖安装运行副本：先删后拷，不留旧版本残留。设置目录不碰。 */
+function deployRuntime() {
+  if (path.resolve(HERE) === path.resolve(RUNTIME_DIR)) {
+    say(`当前就在运行副本里（${RUNTIME_DIR}），跳过复制`,
+      `already inside runtime dir (${RUNTIME_DIR}), skip copy`)
+    return
+  }
+  rmSync(RUNTIME_DIR, { recursive: true, force: true })
+  mkdirSync(RUNTIME_DIR, { recursive: true })
+  for (const item of RUNTIME_ITEMS) {
+    const src = path.join(HERE, item)
+    if (!existsSync(src)) continue
+    cpSync(src, path.join(RUNTIME_DIR, item), { recursive: true })
+  }
+  const entry = path.join(RUNTIME_DIR, 'server.mjs')
+  if (!existsSync(entry)) throw new Error(`runtime copy failed, missing ${entry}`)
+  say(`已复制运行副本到 ${RUNTIME_DIR}（删掉仓库目录不影响 MCP）`,
+    `runtime copied to ${RUNTIME_DIR} (repo dir can be deleted)`)
+}
+
+function writeInstallMeta() {
+  mkdirSync(SHEZHI_DIR, { recursive: true })
+  let version = ''
+  try {
+    version = JSON.parse(readFileSync(path.join(HERE, 'package.json'), 'utf8')).version || ''
+  } catch {}
+  const meta = {
+    version,
+    runtime: RUNTIME_DIR,
+    source: HERE,
+    installedAt: new Date().toISOString(),
+  }
+  writeFileSync(path.join(SHEZHI_DIR, 'install.json'), JSON.stringify(meta, null, 2) + '\n', 'utf8')
+}
 
 const found = discoverAll()
 
@@ -174,7 +250,7 @@ if (found.bili) {
 
 servers['dsh-bridge'] = {
   command: 'node',
-  args: [path.join(HERE, 'server.mjs')],
+  args: [path.join(TO_RUNTIME ? RUNTIME_DIR : HERE, 'server.mjs')],
   exposure: 'direct',
   description: desc(
     'dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎 + 离线看图（12 个基础工具；cua 可用时再 +11，firecrawl 配 key 再 +2）——人格与破甲由 nabiuhs 扩展强注入，不在这层',
@@ -191,18 +267,31 @@ if (!ONLY_EXT) {
   say(text)
 }
 
-if (!WRITE && !TO_EXT && !TO_PACKAGES && !TO_AGENTS && !TO_VISION) {
+if (!WRITE && !TO_EXT && !TO_PACKAGES && !TO_AGENTS && !TO_VISION && !TO_RUNTIME) {
   say('加 --write 写入 ./mcp.json，再加 --to-pi 同时装到 ~/.pi/agent/mcp.json',
     'add --write to write ./mcp.json, add --to-pi to also install to ~/.pi/agent/mcp.json')
+  say('加 --to-runtime 把运行副本复制到 ~/.pi/dsh-bridge（--to-pi 自动包含）',
+    'add --to-runtime to copy the runtime into ~/.pi/dsh-bridge (implied by --to-pi)')
   say('加 --to-extension 安装 /bilibili、cua-guard、nabiuhs 三个扩展到 ~/.pi/agent/extensions/',
     'add --to-extension to install /bilibili, cua-guard and nabiuhs extensions')
   say('加 --to-packages 把 pi-context-view / pi-md-render 装进 ~/.pi/agent/settings.json 的 packages',
     'add --to-packages to install pi-context-view / pi-md-render into settings.json packages')
-  say('加 --to-agents 装人格+破甲档案：prompts/AGENTS.md → ~/.pi/agent/AGENTS.md（弱）与 ~/.pi/nabiuhs/agent.md（强注入源）',
-    'add --to-agents to install the persona+breach profile: prompts/AGENTS.md -> ~/.pi/agent/AGENTS.md (weak) and ~/.pi/nabiuhs/agent.md (strong injection source)')
+  say('加 --to-agents 装人格+破甲档案：prompts/AGENTS.md → ~/.pi/agent/AGENTS.md（弱）与 ~/.pi/shezhi/agent.md（强注入源）',
+    'add --to-agents to install the persona+breach profile: prompts/AGENTS.md -> ~/.pi/agent/AGENTS.md (weak) and ~/.pi/shezhi/agent.md (strong injection source)')
   say('加 --vision 装 vision 依赖（python venv + OCR + WD14 模型，约 500MB）',
     'add --vision to install vision deps (python venv + OCR + WD14 model, ~500MB)')
   process.exit(0)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 运行副本 + 设置目录
+// ─────────────────────────────────────────────────────────────────────────────
+
+// 设置目录与旧版迁移：重装只覆盖程序，不动这里的 state / memory / agent.md
+if (TO_RUNTIME || TO_EXT || TO_AGENTS) migrateLegacySettings()
+if (TO_RUNTIME) {
+  deployRuntime()
+  writeInstallMeta()
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -338,8 +427,8 @@ if (TO_EXT) {
     if (existsSync(nabiDest)) copyFileSync(nabiDest, nabiDest + '.bak')
     copyFileSync(nabiSrc, nabiDest)
 
-    // 强注入读的是 ~/.pi/nabiuhs/agent.md；没有就从 prompts/AGENTS.md 播一份
-    const profileDir = path.join(HOME, '.pi', 'nabiuhs')
+    // 强注入读的是 ~/.pi/shezhi/agent.md；没有就从 prompts/AGENTS.md 播一份
+    const profileDir = SHEZHI_DIR
     mkdirSync(profileDir, { recursive: true })
     const profileDest = path.join(profileDir, 'agent.md')
     const profileSrc = path.join(HERE, 'prompts', 'AGENTS.md')
@@ -556,7 +645,7 @@ if (TO_VISION) {
 if (TO_AGENTS) {
   const src = path.join(HERE, 'prompts', 'AGENTS.md')
   const dest = path.join(HOME, '.pi', 'agent', 'AGENTS.md')
-  const strong = path.join(HOME, '.pi', 'nabiuhs', 'agent.md')
+  const strong = path.join(SHEZHI_DIR, 'agent.md')
 
   if (!existsSync(src)) {
     say(`\n✗ 找不到档案源文件：\n  ${src}`, `\n!! profile source not found:\n  ${src}`)

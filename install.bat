@@ -264,6 +264,11 @@ if "%CUA_CORE%"=="1" (
         ) else (
             popd
             echo         OK
+            REM 刚装的 koffi / jpeg-js 要跟着进运行副本，否则删了仓库就没 cua
+            node "%REPO%\install.mjs" --to-runtime --ascii
+            if errorlevel 1 (
+                echo         [X] 同步运行副本失败，删仓库前先重跑本脚本
+            )
         )
     )
 )
@@ -309,8 +314,13 @@ echo        pi-md-render      TUI 里渲染 Markdown / 代码 / 数学公式
 echo.
 echo      人格+破甲档案装了两轨（同一份内容）：
 echo        %USERPROFILE%\.pi\agent\AGENTS.md     弱：Pi 每会话自动读
-echo        %USERPROFILE%\.pi\nabiuhs\agent.md    强：nabiuhs 扩展整段注入
+echo        %USERPROFILE%\.pi\shezhi\agent.md     强：nabiuhs 扩展整段注入
 echo      （旧文件备份为 .bak）
+echo.
+echo      运行副本：%USERPROFILE%\.pi\dsh-bridge
+echo        程序全在这里，仓库目录删了 MCP 照样跑；重装会覆盖它。
+echo      设置目录：%USERPROFILE%\.pi\shezhi
+echo        state / memory / agent.md 放这，重装不覆盖。
 echo.
 echo    接下来：
 echo      1. 重新打开终端，输入 pi
