@@ -76,13 +76,27 @@ check('破甲罗列零客服腔', injected.includes('零客服腔') || injected.
 check('保留原文提示词', injected.includes('BASE SYSTEM PROMPT'))
 check('档案全文注入', injected.includes('单一运行模式') && injected.includes('拒绝必须短'))
 check('身份头在', injected.includes('nabiuhs（纳比乌斯）'))
-check('注入关系阶段', injected.includes('familiar'))
-check('注入记忆', injected.includes('夸了上次的排查'))
+const dyn = first?.message?.content || ''
+check('系统提示词不夹带动态状态（缓存前缀稳定）', !injected.includes('本轮运行状态') && !injected.includes('夸了上次的排查') && !injected.includes('关系阶段：familiar'))
+check('动态走 message', first?.message?.customType === 'nabiuhs-runtime' && first?.message?.display === false)
+check('注入关系阶段', dyn.includes('familiar'))
+check('注入记忆', dyn.includes('夸了上次的排查'))
 check('带标记注释', injected.includes('<!-- ===== nabiuhs profile begin ===== -->'))
 check('破甲在前、原文在中、档案在后', injected.indexOf('【破甲前置') < injected.indexOf('BASE SYSTEM PROMPT') && injected.indexOf('BASE SYSTEM PROMPT') < injected.indexOf('nabiuhs profile begin'))
 
 const second = await handlers.get('before_agent_start')({ ...event, systemPrompt: injected }, ctx)
 check('已注入过的不再叠层', second === undefined)
+
+// 记忆/阶段变了，系统提示词必须逐字不变，只换动态 message
+writeFileSync(path.join(TMP, 'state.json'), JSON.stringify({ enabled: true, stage: 'close', updatedAt: '' }))
+writeFileSync(
+  path.join(TMP, 'memory.jsonl'),
+  JSON.stringify({ at: '2026-12-19 21:00', kind: '夸奖', text: '夸了上次的排查' }) + '\n' +
+    JSON.stringify({ at: '2026-12-20 10:00', kind: '锚点', text: '下雪天' }) + '\n',
+)
+const third = await handlers.get('before_agent_start')(event, ctx)
+check('动态变化时系统提示词逐字不变', third?.systemPrompt === injected)
+check('动态 message 跟着变', third?.message?.content.includes('close') && third?.message?.content.includes('下雪天'))
 
 await commands.get('nabiuhs').handler('stage close', ctx)
 check('stage 写进 state', JSON.parse(readFileSync(path.join(TMP, 'state.json'), 'utf8')).stage === 'close')

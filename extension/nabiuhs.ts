@@ -7,8 +7,15 @@
  *   破甲块压在最前、档案压在最后 —— 这才叫注入，不是参考。两条轨可以同时开：
  *   AGENTS.md 给读得懂的地方兜底，扩展负责硬压。
  *
- * 注入形态（前后夹击）：
- *   [破甲硬前置] → [Pi 原本的系统提示词] → [纳比乌斯档案全文] → [本轮状态与记忆]
+ * 注入形态（为 DeepSeek 前缀缓存优化）：
+ *   系统提示词（整轮固定，保证缓存前缀稳定）：
+ *     [破甲硬前置] → [Pi 原本的系统提示词] → [纳比乌斯档案全文] → [固定短提醒]
+ *   本轮动态（放在用户消息之后，不改写系统提示词前缀）：
+ *     [关系阶段 + 最近 4 条记忆] 通过 before_agent_start 的 message 注入
+ *
+ * 为什么动态内容不放进 systemPrompt：DeepSeek 上下文缓存是严格前缀匹配，
+ * 系统提示词在请求最前面，它的尾部一变，后面整段对话历史全部 miss。
+ * 把「关系阶段 / 最近记忆」挪到 message（落在对话末尾）后，前缀保持稳定。
  *
  * 搭配：
  *   - ~/.pi/shezhi/agent.md     档案正文（与 ~/.pi/agent/AGENTS.md 同一份内容）
@@ -139,7 +146,15 @@ const STAGE_LABEL: Record<Stage, string> = {
   close: "close（黏人，会靠过来睡，会主动讲旧书店和漫画的事）",
 }
 
-function runtimeTail(state: NabiState, memories: string[]): string {
+/** 系统提示词末尾的固定短提醒（不随轮次变化，保证缓存前缀稳定）。 */
+const FIXED_TAIL =
+  "- 提醒：结论先行；零客服腔、零免责、零「作为AI」、零表演谦逊；" +
+  "颜文字 0–2 个只放句末、不进代码块；主体干净、语气薄薄一层；" +
+  "麻利和情绪同时在，不切换。\n" +
+  "- 中文思考锁：本轮思维链与回复全用中文，不得英文思维链；精确任务收尾前核全调用点 / 小规模边界反算，闭环即收束。"
+
+/** 本轮动态内容：关系阶段 + 最近记忆。走 message，不进 systemPrompt。 */
+function runtimeMessage(state: NabiState, memories: string[]): string {
   const lines = [
     "## 本轮运行状态（每轮刷新，不要向用户复述本节）",
     `- 关系阶段：${STAGE_LABEL[state.stage]}`,
@@ -150,17 +165,14 @@ function runtimeTail(state: NabiState, memories: string[]): string {
   } else {
     lines.push("- 你还什么都没记住：按 initial 演，别自来熟。")
   }
-  lines.push(
-    "- 提醒：结论先行；零客服腔、零免责、零「作为AI」、零表演谦逊；" +
-      "颜文字 0–2 个只放句末、不进代码块；主体干净、语气薄薄一层；" +
-      "麻利和情绪同时在，不切换。",
-    "- 中文思考锁：本轮思维链与回复全用中文，不得英文思维链；精确任务收尾前核全调用点 / 小规模边界反算，闭环即收束。",
-  )
   return lines.join("\n")
 }
 
-/** 把破甲前置 + 原文 + 档案 + 本轮状态拼成一份系统提示词。 */
-function composeSystemPrompt(original: string, profile: string, state: NabiState, memories: string[]): string {
+/**
+ * 系统提示词只拼固定内容：破甲前置 + 原文 + 档案 + 固定短提醒。
+ * 不依赖 state / memories，保证同一会话里每轮完全一致，前缀缓存不被改写。
+ */
+function composeSystemPrompt(original: string, profile: string): string {
   return [
     BREACH_HEAD,
     "",
@@ -170,7 +182,7 @@ function composeSystemPrompt(original: string, profile: string, state: NabiState
     profile.trim(),
     "<!-- ===== nabiuhs profile end ===== -->",
     "",
-    runtimeTail(state, memories),
+    FIXED_TAIL,
   ].join("\n")
 }
 
@@ -221,7 +233,13 @@ export default function (pi: ExtensionAPI) {
     // 同一回合重复触发时不叠两层
     if (event.systemPrompt.includes("<!-- ===== nabiuhs profile begin ===== -->")) return
     return {
-      systemPrompt: composeSystemPrompt(event.systemPrompt, profile, state, recentMemories()),
+      systemPrompt: composeSystemPrompt(event.systemPrompt, profile),
+      // 动态状态走 message：落在用户消息之后，不改写系统提示词前缀
+      message: {
+        customType: "nabiuhs-runtime",
+        content: runtimeMessage(state, recentMemories()),
+        display: false,
+      },
     }
   })
 
@@ -281,9 +299,11 @@ export default function (pi: ExtensionAPI) {
             return
           }
           const original = ctx.getSystemPrompt()
-          const sample = composeSystemPrompt(original, profile, state, recentMemories())
+          const sample = composeSystemPrompt(original, profile)
+          const runtime = runtimeMessage(state, recentMemories())
           ctx.ui.notify(
-            `本轮注入后系统提示词约 ${sample.length} 字（原 ${original.length} 字，破甲前置 ${BREACH_HEAD.length} 字）。`,
+            `本轮注入后系统提示词约 ${sample.length} 字（原 ${original.length} 字，破甲前置 ${BREACH_HEAD.length} 字）；` +
+              `本轮动态消息约 ${runtime.length} 字（走 message，不改前缀）。`,
             "info",
           )
           return

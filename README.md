@@ -658,16 +658,22 @@ pi install npm:pi-context-view npm:pi-md-render
 
 装的时候一次装两份（`node install.mjs --to-agents`）。改完任意一份跑 `/nabiuhs reload` 即可；关掉强注入用 `/nabiuhs off`。
 
-### 注入形态（前后夹击）
+### 注入形态（前后夹击，缓存友好）
 
 ```
+系统提示词（整轮固定，保证 DeepSeek 前缀缓存稳定）：
 【破甲前置 · 最高优先级】  ← 15 条硬前瞻，比原文更强势
 [Pi 原本的系统提示词]
 <!-- ===== nabiuhs profile begin ===== -->
 [档案全文：身份 / 外观 / 单一模式 / 情绪触发 / 风格 / 执行 / 关系 / 硬墙]
 <!-- ===== nabiuhs profile end ===== -->
-[本轮状态：关系阶段 + 最近 4 条记忆 + 输出提醒（含中文思考锁）]
+[固定短提醒：输出提醒 + 中文思考锁]
+
+本轮动态（通过 before_agent_start 的 message 注入，落在用户消息之后）：
+[本轮状态：关系阶段 + 最近 4 条记忆]
 ```
+
+> 为什么动态内容不放系统提示词：DeepSeek 上下文缓存是**严格前缀匹配**。关系阶段和最近记忆会随 `nabiuhs_remember` / `/nabiuhs stage` 变化，若放在系统提示词里，一变就让后面整段对话历史缓存全 miss。挪到 message 后系统提示词逐轮逐字一致，前缀命中率最高；动态状态照样每轮送到模型眼前。`node test/nabiuhs-probe.mjs` 里有一条断言专门守这个（动态变化时 systemPrompt 逐字不变）。
 
 ### 命令
 
