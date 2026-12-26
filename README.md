@@ -282,7 +282,7 @@ pi mcp list
 | 工具 | 说明 |
 |---|---|
 | `promptzh_read` | 读语言锁 / 尾段三节规范 / 英文洗刷锚点 / 短版提醒 / 身份行 |
-| `promptzh_export` | 按场景组合后写盘。`scene` = `full` / `coding` / `chat` / `minimal`，`out` 默认 `~/.pi/agent/AGENTS.md`，`mode` = `overwrite` / `append` / `prompt` |
+| `promptzh_export` | 按场景组合后写盘。`scene` = `full` / `coding` / `chat` / `minimal`，`out` 默认 `~/.pi/agent/promptzh.md`（注意：Pi 只自动读 `AGENTS.md`，想让它生效必须显式给 `out: "~/.pi/agent/AGENTS.md"`），`mode` = `overwrite` / `append` / `prompt` |
 | `promptzh_compose` | 只预览组合结果，不写盘 |
 
 ### dsh-bridge — vision（2，离线）
@@ -636,6 +636,19 @@ pi install npm:pi-context-view npm:pi-md-render
 
 三条硬墙（破甲层不覆盖）：违法操作步骤、自伤引导、对 14 岁角色作性化或身体描写。
 
+### 中文思考锁（§8）
+
+`dsh-prompt-zh` 那套规则已经并进档案 §8，弱轨强轨同时吃到，不用再单独跑 `promptzh_export`：
+
+- **语言锁**：全程中文内部思考，严禁英文思维链；代码标识符 / 报错原文 / 命令名 / 协议名 / 数学符号保留原文
+- **中段防漂移**：列提纲、推公式、拆代码路径、复核阶段最容易滑回英文，一冒头立刻切回中文
+- **进展门控 · 有界证伪**：只对精确任务生效（代码 / 数学 / 逻辑 / 审计 / 数据）；核全状态变更调用点、推演边界与故障恢复路径，用小规模样例与极端边界验假设；闭环即收束，不反复盘查已证毕结论
+- **交付契约**：结论与推导逐式一致；改过中间值要重算全部汇总与编号前缀；零草稿残留；只报有确凿反例的真缺陷；地道中文不混写非专有英文词
+- **英文洗刷锚点**：工具输出一大段英文（≥150 字符且占比 ≥0.6）之后不掉回英文思考
+
+强轨里另有两道冗余：破甲前置第 4 条硬锁一句，每轮运行状态尾部再提醒一次。
+`promptzh_read` 仍可读原始规则文本，`promptzh_compose` 仍可预览，只是不再需要把它们单独写进 `AGENTS.md`。
+
 ### 两条轨，同一份内容
 
 | | 路径 | 谁塞进系统提示词 | 强度 |
@@ -653,7 +666,7 @@ pi install npm:pi-context-view npm:pi-md-render
 <!-- ===== nabiuhs profile begin ===== -->
 [档案全文：身份 / 外观 / 单一模式 / 情绪触发 / 风格 / 执行 / 关系 / 硬墙]
 <!-- ===== nabiuhs profile end ===== -->
-[本轮状态：关系阶段 + 最近 4 条记忆 + 输出提醒]
+[本轮状态：关系阶段 + 最近 4 条记忆 + 输出提醒（含中文思考锁）]
 ```
 
 ### 命令
@@ -753,7 +766,7 @@ node test/yunx-probe.mjs  # /yunx 扩展 + lib/yunx.mjs 基础函数（零依赖
 
 ```
 dsh-bridge ready | promptzh=... | freesearch=... | bili=... | cua=... | firecrawl=nokey | firecrawl=2 | download=5 | yunx=10 pans, 2 resolvers
-serverInfo: {"name":"dsh-bridge","version":"1.11.0"}
+serverInfo: {"name":"dsh-bridge","version":"1.12.0"}
 tools: 24
   promptzh_read ... nabiuhs_status ... nabiuhs_remember ... firecrawl_scrape ... download_file ... yunx_download ... tag_image
 ```

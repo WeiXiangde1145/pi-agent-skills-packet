@@ -27,7 +27,7 @@ import { createYunxTools, describeYunx } from './lib/yunx.mjs'
 import { createVisionTools } from './lib/vision.mjs'
 import { createNabiuhsTools } from './lib/nabiuhs.mjs'
 
-const SERVER_INFO = { name: 'dsh-bridge', version: '1.11.0' }
+const SERVER_INFO = { name: 'dsh-bridge', version: '1.12.0' }
 const PROTOCOL_VERSION = '2024-11-05'
 
 // ─────────────────────────────────────────────────────────────────────────────
