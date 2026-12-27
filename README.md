@@ -874,7 +874,7 @@ Pi 里跑 `/reload`，或者直接重开。
 
 - stdio 上**一行一个 JSON-RPC 消息**，stdout 只准出现 JSON，诊断一律走 stderr
 - `notifications/initialized` 是通知，**不回包**（回了会被严格客户端判成协议错误）
-- 工具调用串行入队，避免写盘操作并发打架
+- MCP 请求并发处理，慢下载不会阻塞状态查询或取消；响应按 JSON-RPC id 匹配，完成顺序不保证与请求顺序一致
 
 ---
 

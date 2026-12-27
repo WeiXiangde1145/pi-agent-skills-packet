@@ -22,7 +22,7 @@
     "test/"
   ],
   "scripts": {
-    "check": "node probe/selftest.mjs",
+    "check": "node probe/selftest.mjs && node test/mcp-concurrency-probe.mjs",
     "probe": "node probe/probe.mjs",
     "install:config": "node install.mjs --write",
     "install:vision": "node install.mjs --vision"

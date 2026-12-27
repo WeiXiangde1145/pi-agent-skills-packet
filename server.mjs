@@ -317,32 +317,41 @@ process.stdin.setEncoding('utf8')
 
 const queue = []
 let pumping = false
+const inFlight = new Set()
 
-async function pump() {
-  if (pumping) return
-  pumping = true
-  while (queue.length) {
-    const line = queue.shift()
-    let msg
-    try {
-      msg = JSON.parse(line)
-    } catch {
-      process.stdout.write(
-        `${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } })}\n`
-      )
-      continue
-    }
-    try {
-      const response = await handle(msg)
+function dispatch(line) {
+  let msg
+  try {
+    msg = JSON.parse(line)
+  } catch {
+    process.stdout.write(
+      `${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } })}\n`
+    )
+    return
+  }
+
+  let request
+  request = handle(msg)
+    .then((response) => {
       if (response !== undefined) process.stdout.write(`${JSON.stringify(response)}\n`)
-    } catch (e) {
+    })
+    .catch((e) => {
       process.stderr.write(`dsh-bridge: ${e?.stack ?? e}\n`)
       if (msg?.id !== undefined && msg?.id !== null) {
         process.stdout.write(
           `${JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: 'internal error' } })}\n`
         )
       }
-    }
+    })
+    .finally(() => inFlight.delete(request))
+  inFlight.add(request)
+}
+
+function pump() {
+  if (pumping) return
+  pumping = true
+  while (queue.length) {
+    dispatch(queue.shift())
   }
   pumping = false
 }
@@ -360,11 +369,15 @@ process.stdin.on('data', (chunk) => {
 
 // stdin 关闭后不能直接 exit：管道输入时（`node server.mjs < req.jsonl`）文件
 // 一瞬间就读完了，而此时 tools/call 可能还在跑（下载一个文件要好几秒）。
-// 先等队列排空，再等后台任务跑完（最多 60s），最后才退出。
+// 等队列和请求排空，再等后台任务跑完（最多 60s），最后才退出。
 process.stdin.on('end', () => {
   const t0 = Date.now()
   const wait = () => {
-    const busy = pumping || queue.length > 0 || taskList().some((t) => t.status === 'running' || t.status === 'probing')
+    const busy =
+      pumping ||
+      queue.length > 0 ||
+      inFlight.size > 0 ||
+      taskList().some((t) => t.status === 'running' || t.status === 'probing')
     if (!busy || Date.now() - t0 > 60000) process.exit(0)
     else setTimeout(wait, 100)
   }
