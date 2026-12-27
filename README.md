@@ -4,7 +4,7 @@
 
 Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块；DSH 跑在 [cordis](https://github.com/cordisjs/core) 上，插件是 `dsh.bundle.patch` 注入。两套框架没有交集，插件包互相装不上。**MCP 是两边唯一都讲的语言**，所以走桥。
 
-八块能力，合计 **56 个工具**（cua 只在 Windows + `npm install` 后多 11 个；firecrawl 配 key 再 +2）：
+九块能力，合计 **56 个工具**，另加可选 REA 逆向工程 288 个（cua 只在 Windows + `npm install` 后多 11 个；firecrawl 配 key 再 +2）：
 
 | 能力 | 来源 | 接入方式 | 工具数 |
 |---|---|---|---|
@@ -19,7 +19,7 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 | **nabiuhs（人格状态）** | 本仓库档案 + 扩展 | **本仓库 `lib/nabiuhs.mjs`** 管阶段与记忆；注入由扩展做 | 6 |
 | **rea（逆向工程）** | [rea-agents](https://github.com/morluto/rea) | Pi 直连 `rea mcp`（`install.mjs` 探测到才登记） | 288（`deferred`） |
 
-除了这 56 个 MCP 工具，仓库里还有五样不走 MCP 的东西：
+除了这 56 个 MCP 工具（外加 REA 那 288 个），仓库里还有五样不走 MCP 的东西：
 
 - **`pi-context-view` + `pi-md-render` 扩展包** —— 上下文占用可视化 + TUI 里渲染 Markdown / 代码 / 公式，装进 Pi 的 `packages`，见 [Pi 扩展包](#pi-扩展包pi-context-view--pi-md-render)
 - **`nabiuhs` 人格 + 破甲** —— `prompts/AGENTS.md` 档案装两条轨（`~/.pi/agent/AGENTS.md` 弱读 + `~/.pi/shezhi/agent.md` 强注入），`extension/nabiuhs.ts` 在 `before_agent_start` 里整段改写系统提示词，另一侧的 `nabiuhs_*` MCP 工具管关系阶段与记忆，见 [人格与破甲](#人格与破甲nabiuhs)
@@ -85,7 +85,10 @@ dsh-free-search/package.json
 [8/8] 装 Pi 扩展包（pi-context-view + pi-md-render）与人格+破甲档案（双轨）
 ```
 
-**全部装完，`pi` 里就有 67 个工具**（Windows 上 cua 那 11 个；firecrawl 配 key 再 +2）。第 6 步失败不算装坏——
+（另有 `[5.8]` vision 依赖、`[5.9]` REA 逆向工程两步，都可选；5.9 会 `npm i -g rea-agents`，
+装不上就跳过，不影响其他工具。）
+
+**全部装完，`pi` 里就有 67 个工具**（Windows 上 cua 那 11 个；firecrawl 配 key 再 +2；装了 REA 再 +288，按需加载）。第 6 步失败不算装坏——
 cua 整块跳过，promptzh / download / vision / freesearch / bili 照常，重跑一次本脚本即可补上。
 
 **为什么要求先启动 Pi**：同一台机器可能装了多个 Pi（npm 全局、pnpm、绿色版）。只有看正在跑的那个进程，才知道你现在用的到底是哪个，不至于把配置写到另一个上去。
@@ -146,6 +149,9 @@ node install.mjs
 脚本会接着打印 `提示：cua 可用` 或加载失败的原因。
 
 ### 第 3 步：生成配置并装进 Pi
+
+（想装 REA 逆向工程先跑 `node install.mjs --rea`，或等第 3 步后单独补；它会全局装 `rea-agents`
+并在下一次 `--write` 时自动登记 `rea` server。）
 
 ```bash
 node install.mjs --write --to-pi

@@ -20,6 +20,7 @@ import { spawnSync } from 'node:child_process'
 import https from 'node:https'
 
 import { HOME, discoverAll } from './lib/discover.mjs'
+import { findReaServer } from './lib/discover.mjs'
 import { loadCua } from './lib/cua.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -35,10 +36,12 @@ const TO_PACKAGES = argv.has('--to-packages') || argv.has('--to-pkg')
 const TO_AGENTS = argv.has('--to-agents') || argv.has('--to-agents-md')
 // 装 vision 依赖：python venv + rapidocr/onnxruntime + WD14 模型
 const TO_VISION = argv.has('--vision')
+// 装 REA 逆向工程：没装 rea-agents 就 npm i -g 一个，装完自动登记进 mcp.json
+const TO_REA = argv.has('--rea')
 // --vision 时跳过 311MB 模型下载（只想先把 OCR 跑起来的人用）
 const VISION_NO_MODEL = argv.has('--vision-no-model')
 // 只装扩展时别把探测和配置再打一遍 —— install.bat 已经打过一次了
-const ONLY_EXT = (TO_EXT || TO_PACKAGES || TO_AGENTS || TO_VISION) && !WRITE && !TO_PI
+const ONLY_EXT = (TO_EXT || TO_PACKAGES || TO_AGENTS || TO_VISION) && !WRITE && !TO_PI && !TO_REA
 /**
  * --ascii：让输出只含 ASCII。
  *
@@ -133,6 +136,44 @@ function writeInstallMeta() {
     installedAt: new Date().toISOString(),
   }
   writeFileSync(path.join(SHEZHI_DIR, 'install.json'), JSON.stringify(meta, null, 2) + '\n', 'utf8')
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// REA 逆向工程：--rea 时没装就全局 npm 装一个
+//   rea-agents 要求 Node ^22.23.4 || ^24.22.1 || >=26.12.1，版本不够会起不来。
+//   装完再 discoverAll()，下面的 mcp.json 生成就能直接带上 rea 项。
+// ─────────────────────────────────────────────────────────────────────────────
+if (TO_REA) {
+  const have = findReaServer()
+  if (have) {
+    say(`\nREA 已安装：${have}`, `\nREA already installed: ${have}`)
+  } else {
+    const ver = process.versions.node
+    const parts = ver.split('.').map(Number)
+    const ok =
+      (parts[0] === 22 && (parts[1] > 23 || (parts[1] === 23 && parts[2] >= 4))) ||
+      (parts[0] === 24 && (parts[1] > 22 || (parts[1] === 22 && parts[2] >= 1))) ||
+      parts[0] >= 26
+    if (!ok) {
+      say(`\n⚠️ 当前 Node ${ver} 不满足 rea-agents 要求（需 ^22.23.4 或 ^24.22.1+），跳过 REA 安装。`,
+        `\n!! Node ${ver} does not satisfy rea-agents (needs ^22.23.4 or ^24.22.1+), skipping REA install.`)
+      say('  升级 Node 后重跑：node install.mjs --rea',
+        '  upgrade Node then rerun: node install.mjs --rea')
+    } else {
+      say('\n正在装 REA（rea-agents，全局 npm）...', '\ninstalling REA (rea-agents, global npm)...')
+      const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+      const r = spawnSync(npm, ['install', '-g', 'rea-agents', '--no-audit', '--no-fund'], {
+        stdio: 'inherit',
+        windowsHide: true,
+      })
+      if (r.status !== 0) {
+        say('  [!] REA 安装失败（多半是网络 / 权限）。手动重试：npm i -g rea-agents',
+          '  [!] REA install failed (network/permission). retry: npm i -g rea-agents')
+      } else {
+        say('  REA 装好了', '  REA installed')
+      }
+    }
+  }
 }
 
 const found = discoverAll()
@@ -296,6 +337,8 @@ if (!WRITE && !TO_EXT && !TO_PACKAGES && !TO_AGENTS && !TO_VISION && !TO_RUNTIME
     'add --to-agents to install the persona+breach profile: prompts/AGENTS.md -> ~/.pi/agent/AGENTS.md (weak) and ~/.pi/shezhi/agent.md (strong injection source)')
   say('加 --vision 装 vision 依赖（python venv + OCR + WD14 模型，约 500MB）',
     'add --vision to install vision deps (python venv + OCR + WD14 model, ~500MB)')
+  say('加 --rea 装 REA 逆向工程（npm i -g rea-agents，自动登记进 mcp.json）',
+    'add --rea to install REA reverse engineering (npm i -g rea-agents, auto-registered in mcp.json)')
   if (!found.rea?.server) {
     say('提示：本机没找到 rea-agents（逆向工程 MCP），装它就多了 REA 那组工具：npm i -g rea-agents 后再跑一次 install.mjs',
       'note: rea-agents not found; install it (npm i -g rea-agents) and rerun install.mjs to add the REA MCP server')

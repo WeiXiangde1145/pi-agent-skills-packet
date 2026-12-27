@@ -25,6 +25,16 @@
       ],
       "exposure": "direct",
       "description": "dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎 + 离线看图（12 个基础工具；cua 可用再 +11，firecrawl 配 key 再 +2）；人格与破甲在 nabiuhs 扩展里，不占 MCP"
+    },
+    "rea": {
+      "command": "node",
+      "args": [
+        "<HOME>/AppData/Roaming/npm/node_modules/rea-agents/scripts/rea.mjs",
+        "mcp"
+      ],
+      "exposure": "deferred",
+      "timeout": 300,
+      "description": "REA 逆向工程（288 个工具，deferred 按需加载）"
     }
   }
 }

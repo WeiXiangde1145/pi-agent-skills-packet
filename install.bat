@@ -246,6 +246,16 @@ if errorlevel 1 (
     echo             retry: node install.mjs --vision
 )
 
+REM --- 5.9 REA 逆向工程（可选，rea-agents 288 个工具）---------------------------
+REM 装到全局 npm；装完 install.mjs 下次探测会自动把它写进 mcp.json。
+REM 不装也不算失败：其余工具照常。
+echo.
+echo   [5.9] REA 逆向工程（rea-agents，可选）
+node "%REPO%\install.mjs" --rea --ascii
+if errorlevel 1 (
+    echo         [X] REA 安装失败，跳过（不影响其他工具）
+)
+
 REM --- 6. 装 cua 依赖 -------------------------------------------------------
 REM koffi 是原生模块（直调 user32.dll），必须装实物，光拷源码跑不起来。
 REM 装不上不算失败：cua 整块跳过，promptzh / 下载 / 看图照常。
@@ -324,7 +334,7 @@ echo        state / memory / agent.md 放这，重装不覆盖。
 echo.
 echo    接下来：
 echo      1. 重新打开终端，输入 pi
-echo      2. 在界面里输入  /mcp        （看三个 server 连上没有）
+echo      2. 在界面里输入  /mcp        （看 server 连上没有，含 rea）
 echo      3. 输入          /nabiuhs status （看人格破甲注入上了没）
 echo      4. 输入          /bilibili qr （扫码登录 B 站）
 echo      5. 输入          /yunx         （网盘入口：open/login 打开登录页并导入 cookie）
