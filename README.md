@@ -17,6 +17,7 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 | **yunx（网盘解析 + 下载）** | 自研（仿 YunX-Desktop） | **本仓库 `lib/yunx.mjs`** 解析 + 调 download 引擎 | 6 |
 | **vision（离线看图）** | RapidOCR + WD14 | **本仓库 `lib/vision/`** 走 Python 子进程 | 2 |
 | **nabiuhs（人格状态）** | 本仓库档案 + 扩展 | **本仓库 `lib/nabiuhs.mjs`** 管阶段与记忆；注入由扩展做 | 6 |
+| **rea（逆向工程）** | [rea-agents](https://github.com/morluto/rea) | Pi 直连 `rea mcp`（`install.mjs` 探测到才登记） | 288（`deferred`） |
 
 除了这 56 个 MCP 工具，仓库里还有五样不走 MCP 的东西：
 
@@ -261,6 +262,38 @@ pi mcp list
 ---
 
 ## 工具清单
+
+### rea（288，`deferred`，装了 rea-agents 才有）
+
+REA（Reverse Engineer Anything）的官方 MCP server：`rea mcp`。`install.mjs` 探测到本机有
+`rea-agents` 才写进 `mcp.json`，**不接管**它的注册；装了以后 288 个工具全部走 Pi 的
+`deferred`，模型用 `tool_search` 按需加载（一次全 `direct` 会挤爆上下文：tools/list 约 478 KB）。
+
+覆盖范围（按 REA 的工具族）：
+
+| 族 | 工具数 | 干什么 |
+|---|---|---|
+| `native` | 51 | 原生二进制体检：PE/ELF/Mach-O 结构、导入导出、调试链接、脱壳线索 |
+| `direct` | 43 | 反汇编 / 伪代码 / 符号 / 交叉引用（Hopper 桥、`procedure_pseudo_code`） |
+| `artifact` | 34 | 包与容器：APK 签名、deb、wheel、nuget、wasm、sqlite、抓包 |
+| `application` | 36 | 应用级分析：JS 语义、Playwright trace、版本对比、重建覆盖 |
+| `session` | 25 | 会话 / Evidence：`open_binary`、`binary_session`、对比、导出 |
+| `enhanced` | 16 | 调用图、批量反编译、`analyze_function`、路径追踪 |
+| `browser` | 12 | 浏览器场景捕获与截图 |
+| `frida` | 9 | 动态注入观察 |
+| `managed` | 9 | .NET / CLR 托管程序集 |
+| `android` | 6 | APK / 资源 / JNI |
+| `electron` | 6 | Electron 应用与 fuses |
+| `jeb` | 4 | JEB 反编译 |
+| `uefi` | 3 | UEFI 固件 |
+| `firmware` / `flutter` / `apktool` / `pcap` / `javascript-runtime` | 2 各 | 固件、Flutter AOT、apktool、抓包、JS 运行时 |
+
+> **要反编译得装引擎**：REA 自己只做静态体检；真正的反编译要配 Ghidra / Hopper / IDA（`rea doctor` 会告诉你缺哪个）。
+> Windows x64 上 Ghidra 目前是实验性的只读支持，**Hopper 在 Windows 上没有**；完整反编译体验在 macOS / Linux 上。
+> 没装引擎时 288 个工具照样连得上，只是 `procedure_pseudo_code` 这类会报错。
+>
+> 默认 `exposure: deferred`，`timeout: 300`（Ghidra 冷启动第一查可能很慢）。
+> 改成 `direct` 就一次性全声明给模型；想按需改，编辑 `~/.pi/agent/mcp.json` 里的 `rea` 项即可。
 
 ### freesearch（2）
 

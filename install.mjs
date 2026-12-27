@@ -157,6 +157,7 @@ const rows = [
   // 注意：这一行会原样进 GBK 控制台（install.bat 调用时带 --ascii），
   // 所以值必须是纯 ASCII，不能写中文。
   ['download 引擎', 'download', `built-in -> ${process.env.DL_DIR || '<user>\\Downloads'}`, 'DL_DIR'],
+  ['rea-agents MCP', 'rea', found.rea?.server ?? null, 'DSH_REA_SERVER'],
 ]
 
 say('探测结果：\n', 'probe:\n')
@@ -258,6 +259,21 @@ servers['dsh-bridge'] = {
   ),
 }
 
+// REA（逆向工程）：本机装了 rea-agents 才出现。288 个工具默认走 deferred，
+// 由 Pi 的 tool_search 按需加载，不一次性塞进上下文。
+if (found.rea?.server) {
+  servers.rea = {
+    command: 'node',
+    args: [found.rea.server, 'mcp'],
+    exposure: found.rea.exposure,
+    timeout: found.rea.timeout,
+    description: desc(
+      'REA 逆向工程（逆向 app/游戏/网站直到二进制）：原生二进制、JS/Electron、.NET、Android、固件、抓包，按需 tool_search 加载 288 个工具',
+      'REA reverse engineering (apps/games/sites down to binaries): native, JS/Electron, .NET, Android, firmware, captures; 288 tools loaded on demand via tool_search'
+    ),
+  }
+}
+
 const config = { $schema: 'https://pi.dev/schemas/mcp.schema.json', mcpServers: servers }
 const text = JSON.stringify(config, null, 2) + '\n'
 
@@ -280,6 +296,10 @@ if (!WRITE && !TO_EXT && !TO_PACKAGES && !TO_AGENTS && !TO_VISION && !TO_RUNTIME
     'add --to-agents to install the persona+breach profile: prompts/AGENTS.md -> ~/.pi/agent/AGENTS.md (weak) and ~/.pi/shezhi/agent.md (strong injection source)')
   say('加 --vision 装 vision 依赖（python venv + OCR + WD14 模型，约 500MB）',
     'add --vision to install vision deps (python venv + OCR + WD14 model, ~500MB)')
+  if (!found.rea?.server) {
+    say('提示：本机没找到 rea-agents（逆向工程 MCP），装它就多了 REA 那组工具：npm i -g rea-agents 后再跑一次 install.mjs',
+      'note: rea-agents not found; install it (npm i -g rea-agents) and rerun install.mjs to add the REA MCP server')
+  }
   process.exit(0)
 }
 
