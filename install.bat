@@ -184,16 +184,8 @@ if "%CUA_CORE%"=="1" (
 )
 echo.
 
-REM --- 5. 注入 MCP 配置 ------------------------------------------------------
-echo   [5/8] 注入 MCP 配置
-
-node "%REPO%\install.mjs" --write --to-pi --ascii
-if errorlevel 1 (
-    echo.
-    echo         [X] 注入失败，看上面的报错
-    echo.
-    goto :fail
-)
+REM --- 5. 安装轻量依赖 ------------------------------------------------------
+echo   [5/8] 安装轻量依赖（B站小组件）
 
 REM --- 5.5 补 B 站依赖 -------------------------------------------------------
 if defined BILI_MCP (
@@ -228,22 +220,6 @@ if defined BILI_MCP (
     echo         [X] 本机没有 dsh-bili-subagent 的 mcp_server.py
     echo             所以 B站那 30 个工具装不了，其余 7 个照常可用。
     echo             想用 B 站工具：先在 Windows 上装 DSH 并启用 dsh-bili-subagent。
-)
-
-REM --- 5.8 vision (see_image / tag_image) ----------------------------------
-REM
-REM  see_image  = OCR, reads text out of screenshots / docs / error boxes
-REM  tag_image  = WD14 tagger, recognises anime / 2D character features
-REM
-REM  Installs a private python venv (~250MB) plus the 311MB WD14 model.
-REM  Skipped silently if Python 3 is missing -- the other 23 tools still work,
-REM  and see_image / tag_image will say what is missing when called.
-echo.
-echo   [5.8] vision deps (OCR + WD14 tagger, ~500MB, may take a few minutes)
-node "%REPO%\install.mjs" --vision --ascii
-if errorlevel 1 (
-    echo         [X] vision install failed -- see_image / tag_image unavailable
-    echo             retry: node install.mjs --vision
 )
 
 REM --- 5.9 REA 逆向工程（可选，rea-agents 288 个工具）---------------------------
@@ -308,6 +284,35 @@ echo   [8/8] 安装 Pi 扩展包（上下文视图 + Markdown 渲染）与人格+破甲档案
 node "%REPO%\install.mjs" --to-packages --to-agents --ascii
 if errorlevel 1 (
     echo         [X] 扩展包 / 提示词安装失败
+)
+
+
+REM --- 9. vision (see_image / tag_image，最后安装重型依赖) ----------------------------------
+REM
+REM  see_image  = OCR, reads text out of screenshots / docs / error boxes
+REM  tag_image  = WD14 tagger, recognises anime / 2D character features
+REM
+REM  Installs a private python venv (~250MB) plus the 311MB WD14 model.
+REM  Skipped silently if Python 3 is missing -- the other 23 tools still work,
+REM  and see_image / tag_image will say what is missing when called.
+echo.
+echo   [9/9] vision deps (OCR + WD14 tagger, ~500MB, may take a few minutes)
+node "%REPO%\install.mjs" --vision --ascii
+if errorlevel 1 (
+    echo         [X] vision install failed -- see_image / tag_image unavailable
+    echo             retry: node install.mjs --vision
+)
+
+
+REM --- 最终：注册 MCP 配置（REA 已安装完成） -----------------------------
+echo.
+echo   [最终] 注册 MCP 配置（REA / CUA / vision 已完成探测）
+node "%REPO%\install.mjs" --write --to-pi --ascii
+if errorlevel 1 (
+    echo.
+    echo         [X] MCP 配置注册失败，请查看上面的错误
+    echo.
+    goto :fail
 )
 
 REM --- 完成 ------------------------------------------------------------------
@@ -388,7 +393,7 @@ echo      see_image 只认字，人物图/风景图对它输出为空。
 echo.
 echo      依赖装在 %USERPROFILE%\.pi\agent\vision-venv，
 echo      不动系统 python；模型在 %USERPROFILE%\.pi\agent\models\wd14。
-echo      不想装：删掉 install.bat 里 [5.8] 那段，其余工具照常。
+echo      不想装：删掉 install.bat 里 [9/9] 那段，其余工具照常。
 echo.
 echo    ● 网页抓取（firecrawl）
 echo.

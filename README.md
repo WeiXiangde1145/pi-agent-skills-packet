@@ -79,14 +79,18 @@ dsh-free-search/package.json
 [2/8] 找正在运行的 Pi 进程 —— 拿它的真实路径
 [3/8] 关掉 Pi（跑着会覆盖 mcp.json；未保存的对话会丢，属正常）
 [4/8] 探测环境：node / bili 的 Python / cua 依赖 / 已有配置
-[5/8] 注入 MCP 配置，缺 B 站依赖就补装
+[5/8] 补轻量依赖（缺失时补 B 站依赖）
+[5.9] 安装 REA（rea-agents），成功或失败都继续
 [6/8] 装 cua 依赖（koffi / jpeg-js），已经装过就跳过
 [7/8] 装 Pi 扩展：/bilibili + cua 安全闸 + nabiuhs（人格破甲强注入）+ /yunx（网盘入口）
 [8/8] 装 Pi 扩展包（pi-context-view + pi-md-render）与人格+破甲档案（双轨）
+[9/9] 最后安装 vision（OCR / WD14 模型），这是重型可选依赖
+[最终] REA、CUA 和 vision 都探测完成后，再统一写入 Pi MCP 配置
 ```
 
-（另有 `[5.8]` vision 依赖、`[5.9]` REA 逆向工程两步，都可选；5.9 会 `npm i -g rea-agents`，
-装不上就跳过，不影响其他工具。）
+`[5.9]` 会尝试 `npm i -g rea-agents`；装不上会跳过，不影响其他工具。
+REA 安装完成后才执行最终 MCP 注册，因此同一次运行就能把已安装的 REA 写进 `mcp.json`，
+不需要再运行第二次 `install.bat`。
 
 **全部装完，`pi` 里就有 67 个工具**（Windows 上 cua 那 11 个；firecrawl 配 key 再 +2；装了 REA 再 +288，按需加载）。第 6 步失败不算装坏——
 cua 整块跳过，promptzh / download / vision / freesearch / bili 照常，重跑一次本脚本即可补上。
@@ -150,8 +154,8 @@ node install.mjs
 
 ### 第 3 步：生成配置并装进 Pi
 
-（想装 REA 逆向工程先跑 `node install.mjs --rea`，或等第 3 步后单独补；它会全局装 `rea-agents`
-并在下一次 `--write` 时自动登记 `rea` server。）
+（想装 REA 逆向工程先跑 `node install.mjs --rea`；REA 安装后再运行 `--write --to-pi`
+才能把 `rea` server 写进 Pi MCP 配置。）
 
 ```bash
 node install.mjs --write --to-pi
@@ -351,7 +355,8 @@ node install.mjs --vision            :: 建 venv + 装 OCR 依赖 + 下 311MB �
 node install.mjs --vision --vision-no-model   :: 只要 OCR，跳过模型
 ```
 
-`install.bat` 已经在 `[5.8]` 步自动跑这一段。依赖装在 `~/.pi/agent/vision-venv`，**不污染系统 python**；模型在 `~/.pi/agent/models/wd14`。
+`install.bat` 会把这一段放在所有轻量依赖、REA、CUA 和扩展之后，于 `[9/9]` 自动执行。
+依赖装在 `~/.pi/agent/vision-venv`，**不污染系统 python**；模型在 `~/.pi/agent/models/wd14`。
 
 装不上时可以用环境变量绕：
 
