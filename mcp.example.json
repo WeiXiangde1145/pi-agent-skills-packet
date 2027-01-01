@@ -23,8 +23,8 @@
       "args": [
         "<本仓库路径>/server.mjs"
       ],
-      "exposure": "direct",
-      "description": "dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎 + 离线看图（12 个基础工具；cua 可用再 +11，firecrawl 配 key 再 +2）；人格与破甲在 nabiuhs 扩展里，不占 MCP"
+      "exposure": "deferred",
+      "description": "按需加载的中文规则、网页抓取、下载、网盘、识图与人格记忆工具"
     },
     "rea": {
       "command": "node",

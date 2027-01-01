@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * dsh-bridge —— 把 DSH 侧的 dsh-prompt-zh 中文规则、桌面操作、网页抓取、内置下载
+ * dsh-bridge —— 把 DSH 侧的 dsh-prompt-zh 中文规则、网页抓取、内置下载
  * 与 DeepSeek 网页版识图，以 stdio MCP server 的形式暴露给 Pi。
  *
  * 人格与破甲不在这里：
@@ -20,7 +20,6 @@ import path from 'node:path'
 
 import { HOME, PROFILES, discoverAll, summarize } from './lib/discover.mjs'
 import { loadRules, compose, SCENES } from './lib/promptzh.mjs'
-import { loadCua, createCuaTools } from './lib/cua.mjs'
 import { createFirecrawlTools, describeFirecrawl } from './lib/firecrawl.mjs'
 import { createDownloadTools, describeDownload, DEFAULT_DIR, taskList } from './lib/download.mjs'
 import { createYunxTools, describeYunx } from './lib/yunx.mjs'
@@ -150,8 +149,8 @@ for (const t of createNabiuhsTools()) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // firecrawl（网页抓取）
-//   和 cua 不同，这块不需要原生模块，永远可用 —— 但是免 key 只开
-//   scrape / search，map / crawl 得有 key 才出现（没 key 必然 401）。
+//   不需要原生模块，永远可用 —— 但是免 key 只开 scrape / search，
+//   map / crawl 得有 key 才出现（没 key 必然 401）。
 // ─────────────────────────────────────────────────────────────────────────────
 
 for (const t of createFirecrawlTools()) {
@@ -215,33 +214,6 @@ for (const t of createDsVisionTools()) {
 }
 
 const TOOL_MAP = new Map(TOOLS.map((t) => [t.name, t]))
-
-// ─────────────────────────────────────────────────────────────────────────────
-// cua（可选）
-//   装不上就整块跳过 —— 不是 Windows、或没跑 npm install，桥本体照常工作。
-//   这里的 annotations 会被扩展 cua-guard 拿去决定要不要拦。
-// ─────────────────────────────────────────────────────────────────────────────
-
-const cua = loadCua()
-if (cua.core) {
-  for (const t of createCuaTools(cua.core)) {
-    TOOLS.push({
-      name: t.name,
-      description: t.description,
-      inputSchema: t.inputSchema,
-      annotations: t.annotations,
-      run: async (args) => {
-        const t0 = Date.now()
-        const out = await t.handler(args)
-        return { ok: true, text: JSON.stringify({ ...out, ms: Date.now() - t0 }) }
-      },
-    })
-  }
-  TOOL_MAP.clear()
-  for (const t of TOOLS) TOOL_MAP.set(t.name, t)
-} else {
-  console.error(`[dsh-bridge] cua 不可用：${cua.error}`)
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // JSON-RPC

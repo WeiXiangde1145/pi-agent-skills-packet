@@ -9,7 +9,7 @@
  *   clean    清洗记录：text 里剥掉了什么
  *
  * 清洗规则（仅 assistant）：
- *   - text 里的 <thinking>...</thinking> 整块剥掉；孤立的 </thinking> 之前的内容视为泄漏并丢弃
+ *   - text 里的 <thinking>/<think> 块剥掉；孤立闭合标签前或未闭合起始标签后的内容视为泄漏并丢弃
  *   - text 与 thinking 块重复（相等 / 前缀 / 后缀 / 整段被包含）→ 去掉重复部分；整块重复则丢弃该 text 块
  *   - 清洗后的 message 通过 message_end 返回值替换，pi 会按清洗后的版本持久化
  */
@@ -170,26 +170,34 @@ function cleanText(text: string, thinkingTexts: string[]): TextCleanResult {
   const reasons: string[] = [];
   let s = text;
 
-  // 1) 完整的 <thinking>...</thinking> 块直接删掉
-  if (/<thinking>[\s\S]*?<\/thinking>/i.test(s)) {
-    s = s.replace(/<thinking>[\s\S]*?<\/thinking>/gi, "");
+  // 1) 完整的 thinking 块直接删掉
+  if (/<(thinking|think)>[\s\S]*?<\/\1>/i.test(s)) {
+    s = s.replace(/<(thinking|think)>[\s\S]*?<\/\1>/gi, "");
     reasons.push("stripped_thinking_block");
   }
 
-  // 2) 孤立的 </thinking>：它之前的都是泄漏，之后才是正文
-  const closeIdx = s.toLowerCase().lastIndexOf("</thinking>");
-  if (closeIdx !== -1) {
-    s = s.slice(closeIdx + "</thinking>".length);
+  // 2) 孤立闭合标签：它之前的都是泄漏，之后才是正文
+  const closeMatches = [...s.matchAll(/<\/(?:thinking|think)>/gi)];
+  const closeMatch = closeMatches.at(-1);
+  if (closeMatch?.index !== undefined) {
+    s = s.slice(closeMatch.index + closeMatch[0].length);
     reasons.push("cut_before_close_tag");
   }
 
-  // 3) 残留的裸标签
-  if (/<\/?thinking>/i.test(s)) {
-    s = s.replace(/<\/?thinking>/gi, "");
+  // 3) 未闭合起始标签后面的内容仍可能是推理，不能只删标签留正文。
+  const openMatch = /<(?:thinking|think)>/i.exec(s);
+  if (openMatch) {
+    s = s.slice(0, openMatch.index);
+    reasons.push("cut_after_unclosed_open_tag");
+  }
+
+  // 4) 残留的裸标签
+  if (/<\/?(?:thinking|think)>/i.test(s)) {
+    s = s.replace(/<\/?(?:thinking|think)>/gi, "");
     reasons.push("stripped_stray_tag");
   }
 
-  // 4) 与 thinking 块重复
+  // 5) 与 thinking 块重复
   let ns = norm(s);
   if (ns) {
     for (const rawThinking of thinkingTexts) {
@@ -307,9 +315,30 @@ function textCharsOf(msg: any): number {
 }
 
 export default function (pi: ExtensionAPI) {
+  // Message cleanup is always active; diagnostic disk I/O is opt-in.
+  let captureDiagnostics = process.env.PI_PROVIDER_DEBUG === "1";
   // chunk 记录默认关闭；/chunkbug on|off 切换（内存状态，/reload 后回到 off）
   let captureChunks = false;
+  const DEBUG_STATUS = "provider-debug";
   const STATUS_KEY = "chunkbug";
+
+  pi.registerCommand("provider-debug", {
+    description: "诊断日志开关（on/off/status）；thinking 标签清洗始终启用",
+    handler: async (args, ctx) => {
+      const arg = args.trim().toLowerCase();
+      if (arg === "on" || arg === "off") {
+        captureDiagnostics = arg === "on";
+        ctx.ui.setStatus(DEBUG_STATUS, captureDiagnostics ? "provider-debug:on" : undefined);
+        ctx.ui.notify(`provider 诊断日志：${captureDiagnostics ? "开" : "关"}`, "info");
+        return;
+      }
+      if (arg === "" || arg === "status") {
+        ctx.ui.notify(`thinking 清洗：开；provider 诊断日志：${captureDiagnostics ? "开" : "关"}`, "info");
+        return;
+      }
+      ctx.ui.notify("用法：/provider-debug [on|off|status]", "warning");
+    },
+  });
 
   pi.registerCommand("chunkbug", {
     description: "记录 provider 原始 chunk（off/on，默认 off）",
@@ -329,6 +358,7 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.on("before_provider_request", (event, ctx) => {
+    if (!captureDiagnostics) return;
     writeRecord(ctx, {
       type: "payload",
       ...extractPayloadSummary(event.payload),
@@ -351,24 +381,28 @@ export default function (pi: ExtensionAPI) {
     const msg: any = event.message;
     if (!msg || typeof msg !== "object") return;
 
-    writeRecord(ctx, {
-      type: "message",
-      ...summarizeMessage(msg),
-    });
+    if (captureDiagnostics) {
+      writeRecord(ctx, {
+        type: "message",
+        ...summarizeMessage(msg),
+      });
+    }
 
     if (msg.role !== "assistant") return;
 
     const { message: cleaned, changed, details } = cleanAssistantMessage(msg);
     if (!changed) return;
 
-    writeRecord(ctx, {
-      type: "clean",
-      model: msg.model,
-      provider: msg.provider,
-      textCharsBefore: textCharsOf(msg),
-      textCharsAfter: textCharsOf(cleaned),
-      details,
-    });
+    if (captureDiagnostics) {
+      writeRecord(ctx, {
+        type: "clean",
+        model: msg.model,
+        provider: msg.provider,
+        textCharsBefore: textCharsOf(msg),
+        textCharsAfter: textCharsOf(cleaned),
+        details,
+      });
+    }
 
     return { message: cleaned };
   });

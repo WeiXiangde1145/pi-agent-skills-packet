@@ -7,17 +7,18 @@
  *
  * 零依赖：Node 22+ 的类型剥离直接吃 .ts（import type 会被擦掉）。
  */
-import { mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(HERE, '..')
-const TMP = '/tmp/provider-debug-probe'
+const TMP = mkdtempSync(path.join(tmpdir(), 'provider-debug-probe-'))
 const LOGS = path.join(TMP, 'logs')
 
-rmSync(TMP, { recursive: true, force: true })
 mkdirSync(LOGS, { recursive: true })
+delete process.env.PI_PROVIDER_DEBUG
 process.env.PI_PROVIDER_DEBUG_DIR = LOGS
 
 const mod = await import(pathToFileURL(path.join(ROOT, 'extension', 'provider-debug.ts')).href)
@@ -69,6 +70,7 @@ const check = (name, ok, detail = '') => checks.push({ name, ok, detail })
 check('注册 before_provider_request', typeof handlers.get('before_provider_request') === 'function')
 check('注册 provider_stream_event', typeof handlers.get('provider_stream_event') === 'function')
 check('注册 message_end', typeof handlers.get('message_end') === 'function')
+check('注册 /provider-debug 命令', Boolean(commands.get('provider-debug')))
 check('注册 /chunkbug 命令', Boolean(commands.get('chunkbug')))
 
 // ── 1. before_provider_request：关键字段 ───────────────────────────────────────
@@ -84,6 +86,10 @@ const payload = {
   ],
 }
 const payloadBefore = JSON.stringify(payload)
+await handlers.get('before_provider_request')({ type: 'before_provider_request', payload }, ctx)
+check('默认关闭诊断日志', readLogs().length === 0)
+await commands.get('provider-debug').handler('on', ctx)
+check('开启诊断日志', statuses.at(-1)?.value === 'provider-debug:on')
 const ret = await handlers.get('before_provider_request')({ type: 'before_provider_request', payload }, ctx)
 check('payload 不被改写', ret === undefined && JSON.stringify(payload) === payloadBefore)
 
@@ -165,6 +171,13 @@ function assistant(content, extra = {}) {
   check('thinking 标签块被剥掉', r?.message?.content?.[0]?.text === '真正的回答')
 }
 
+// 3c. 上游也可能使用 <think> 标签
+{
+  const ev = assistant([{ type: 'text', text: '<think>internal reasoning</think>回答' }])
+  const r = await handlers.get('message_end')(ev, ctx)
+  check('think 标签块被剥掉', r?.message?.content?.[0]?.text === '回答')
+}
+
 // 3c. 孤立 </thinking> 之前算泄漏
 {
   const ev = assistant([{ type: 'text', text: '泄漏的推理</thinking>正文在这里' }])
@@ -172,21 +185,28 @@ function assistant(content, extra = {}) {
   check('孤立闭合标签前被截断', r?.message?.content?.[0]?.text === '正文在这里')
 }
 
-// 3d. 清洗后为空 → 整个 text 块不留在 content 里
+// 3d. 未闭合起始标签通常表示 stream 被截断，标签后的内容按泄漏丢弃
+{
+  const ev = assistant([{ type: 'text', text: '正文前缀<thinking>未闭合的内部推理' }])
+  const r = await handlers.get('message_end')(ev, ctx)
+  check('未闭合起始标签后的内容被丢弃', r?.message?.content?.[0]?.text === '正文前缀')
+}
+
+// 3e. 清洗后为空 → 整个 text 块不留在 content 里
 {
   const ev = assistant([{ type: 'text', text: '前文</thinking>' }])
   const r = await handlers.get('message_end')(ev, ctx)
   check('清洗后空块被移除', Array.isArray(r?.message?.content) && r.message.content.length === 0)
 }
 
-// 3e. 普通消息不动
+// 3f. 普通消息不动
 {
   const ev = assistant([{ type: 'text', text: '普通回答，没有重复' }])
   const r = await handlers.get('message_end')(ev, ctx)
   check('普通消息返回 undefined', r === undefined)
 }
 
-// 3f. user 消息不参与清洗
+// 3g. user 消息不参与清洗
 {
   const ev = {
     type: 'message_end',
@@ -196,7 +216,7 @@ function assistant(content, extra = {}) {
   check('user 消息不洗', r === undefined)
 }
 
-// 3g. 摘要字段：stopReason / rawStopReason / usage
+// 3h. 摘要字段：stopReason / rawStopReason / usage
 {
   const before = new Set(readLogs().map((r) => JSON.stringify(r)))
   const ev = assistant([{ type: 'text', text: 'ok' }, { type: 'toolCall', id: 't1', name: 'read' }], {
@@ -214,6 +234,13 @@ function assistant(content, extra = {}) {
   check('toolCalls 摘要', rec?.toolCalls?.[0]?.name === 'read')
 }
 
+await commands.get('provider-debug').handler('off', ctx)
+const priorRecords = readLogs().length
+await handlers.get('before_provider_request')({ type: 'before_provider_request', payload }, ctx)
+check('关闭诊断后不再写日志', readLogs().length === priorRecords)
+await commands.get('provider-debug').handler('status', ctx)
+check('status 命令给出当前状态', notifications.at(-1)?.message.includes('诊断日志：关'))
+
 // ── 4. 日志文件：按日期-sessionId 命名，全行合法 JSON ─────────────────────────
 {
   const files = readdirSync(LOGS)
@@ -229,4 +256,5 @@ for (const c of checks) {
   console.log(`${c.ok ? '✓' : '✗'} ${c.name}${c.detail ? `  ${c.detail}` : ''}`)
 }
 console.log(`\n${checks.length - failed}/${checks.length} 通过`)
+rmSync(TMP, { recursive: true, force: true })
 if (failed) process.exit(1)

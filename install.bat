@@ -51,15 +51,15 @@ where node >nul 2>nul
 if errorlevel 1 (
     echo   [X] 没检测到 Node.js
     echo.
-    echo       去 https://nodejs.org/ 装 LTS 版（要 18 以上），装完重开这个窗口。
+    echo       去 https://nodejs.org/ 装 LTS 版（要 22 以上），装完重开这个窗口。
     echo.
     goto :fail
 )
 for /f "delims=" %%v in ('node --version 2^>nul') do set "NODEVER=%%v"
-echo   [1/8] Node.js !NODEVER!                       OK
+echo   [1/7] Node.js !NODEVER!                       OK
 
 REM --- 2. 找 Pi 进程 ---------------------------------------------------------
-echo   [2/8] 查找正在运行的 Pi ...
+echo   [2/7] 查找正在运行的 Pi ...
 
 if not exist "%REPO%\scripts\find-pi.ps1" (
     echo         [X] 缺少 scripts\find-pi.ps1
@@ -104,7 +104,7 @@ if defined PI_CMD echo         CMD: !PI_CMD!
 echo.
 
 REM --- 3. 关掉 Pi ------------------------------------------------------------
-echo   [3/8] 关闭 Pi 进程（它跑着会覆盖配置文件）
+echo   [3/7] 关闭 Pi 进程（它跑着会覆盖配置文件）
 echo         注意：未保存的对话会丢，这是正常现象
 
 REM 必须带 /T：Pi 会把 MCP server 作为子进程拉起来（node server.mjs、
@@ -126,7 +126,7 @@ echo         已关闭（含它拉起的 MCP 子进程）        OK
 echo.
 
 REM --- 4. 探测环境 -----------------------------------------------------------
-echo   [4/8] 探测本机环境
+echo   [4/7] 探测本机环境
 
 if not exist "%REPO%\scripts\check-env.ps1" (
     echo         [X] 缺少 scripts\check-env.ps1
@@ -143,8 +143,6 @@ set "BILI_MCP="
 set "BILI_CRED="
 set "PY_OK="
 set "PY_VER="
-set "CUA_DEPS="
-set "CUA_CORE="
 for /f "usebackq tokens=1,* delims==" %%a in ("%TMP_ENV%") do (
     if /i "%%a"=="PI_CMD"       set "PI_CMD_PATH=%%b"
     if /i "%%a"=="AGENT_DIR"    set "AGENT_DIR=%%b"
@@ -154,8 +152,6 @@ for /f "usebackq tokens=1,* delims==" %%a in ("%TMP_ENV%") do (
     if /i "%%a"=="BILI_CRED"    set "BILI_CRED=%%b"
     if /i "%%a"=="PY_OK"        set "PY_OK=%%b"
     if /i "%%a"=="PY_VER"       set "PY_VER=%%b"
-    if /i "%%a"=="CUA_DEPS"     set "CUA_DEPS=%%b"
-    if /i "%%a"=="CUA_CORE"     set "CUA_CORE=%%b"
 )
 
 if defined PI_CMD_PATH (echo         pi 命令:  !PI_CMD_PATH!) else (echo         pi 命令:  未在 PATH 里找到)
@@ -173,19 +169,10 @@ if defined BILI_PY (
     echo         B站环境: 未找到（.venv 不存在）
 )
 if "%BILI_CRED%"=="1" (echo         B站登录: 已登录) else (echo         B站登录: 未登录)
-if "%CUA_CORE%"=="1" (
-    if "%CUA_DEPS%"=="1" (
-        echo         桌面操作: 依赖已装（11 个 cua_* 工具可用）
-    ) else (
-        echo         桌面操作: 待装 koffi / jpeg-js
-    )
-) else (
-    echo         桌面操作: 跳过（仓库里没有 vendor\dsh-cua）
-)
 echo.
 
 REM --- 5. 安装轻量依赖 ------------------------------------------------------
-echo   [5/8] 安装轻量依赖（B站小组件）
+echo   [5/7] 安装轻量依赖（B站小组件）
 
 REM --- 5.5 补 B 站依赖 -------------------------------------------------------
 if defined BILI_MCP (
@@ -232,41 +219,14 @@ if errorlevel 1 (
     echo         [X] REA 安装失败，跳过（不影响其他工具）
 )
 
-REM --- 6. 装 cua 依赖 -------------------------------------------------------
-REM koffi 是原生模块（直调 user32.dll），必须装实物，光拷源码跑不起来。
-REM 装不上不算失败：cua 整块跳过，promptzh / 下载 / 看图照常。
-if "%CUA_CORE%"=="1" (
-    if not "%CUA_DEPS%"=="1" (
-        echo.
-        echo   [6/8] 装桌面操作依赖（koffi / jpeg-js）
-        pushd "%REPO%"
-        call npm install --no-audit --no-fund --registry=https://registry.npmmirror.com
-        if errorlevel 1 (
-            popd
-            echo         [X] 装失败。不影响 promptzh / 下载 / 看图，只是没有 cua 那 11 个工具。
-            echo             原因多半是网络，或 Node 版本太老。可以稍后手动跑：
-            echo                 cd /d "%REPO%"
-            echo                 npm install
-        ) else (
-            popd
-            echo         OK
-            REM 刚装的 koffi / jpeg-js 要跟着进运行副本，否则删了仓库就没 cua
-            node "%REPO%\install.mjs" --to-runtime --ascii
-            if errorlevel 1 (
-                echo         [X] 同步运行副本失败，删仓库前先重跑本脚本
-            )
-        )
-    )
-)
-
-REM --- 7. 装 Pi 扩展 ---------------------------------------------------------
+REM --- 6. 装 Pi 扩展 ---------------------------------------------------------
 echo.
-echo   [7/8] 安装 Pi 扩展（/bilibili + cua 安全闸 + nabiuhs 人格破甲 + /purge 独立破甲 + /yunx 网盘入口 + /dslogin 登录）
+echo   [6/7] 安装 Pi 扩展（/bilibili + provider-debug + nabiuhs 人格破甲 + /purge 独立破甲 + /yunx 网盘入口 + /dslogin 登录）
 
 REM 只要 extension\ 下有任何 .ts 就调 --to-extension：
-REM 它内部会分别装 /bilibili（需要 login_helper.py 配套）、cua-guard、nabiuhs、/purge、/yunx 和 /dslogin。
+REM 它内部会分别装 /bilibili（需要 login_helper.py 配套）、provider-debug、nabiuhs、/purge、/yunx 和 /dslogin。
 if exist "%REPO%\extension\bilibili.ts" goto :do_ext
-if exist "%REPO%\extension\cua-guard.ts" goto :do_ext
+if exist "%REPO%\extension\provider-debug.ts" goto :do_ext
 if exist "%REPO%\extension\nabiuhs.ts" goto :do_ext
 echo         跳过（仓库里没有扩展文件）
 goto :ext_done
@@ -278,9 +238,9 @@ if errorlevel 1 (
 )
 :ext_done
 
-REM --- 8. 装 Pi 扩展包与提示词 ------------------------------------------
+REM --- 7. 装 Pi 扩展包与提示词 ------------------------------------------
 echo.
-echo   [8/8] 安装 Pi 扩展包（上下文视图 + Markdown 渲染）与人格+破甲档案
+echo   [7/7] 安装 Pi 扩展包（上下文视图 + Markdown 渲染）与人格+破甲档案
 node "%REPO%\install.mjs" --to-packages --to-agents --ascii
 if errorlevel 1 (
     echo         [X] 扩展包 / 提示词安装失败
@@ -289,7 +249,7 @@ if errorlevel 1 (
 
 REM --- 最终：注册 MCP 配置（REA 已安装完成） -----------------------------
 echo.
-echo   [最终] 注册 MCP 配置（REA / CUA 已完成探测）
+echo   [最终] 注册 MCP 配置（REA 已完成探测）
 node "%REPO%\install.mjs" --write --to-pi --ascii
 if errorlevel 1 (
     echo.
@@ -326,23 +286,6 @@ echo      2. 在界面里输入  /mcp        （看 server 连上没有，含 rea）
 echo      3. 输入          /nabiuhs status （看人格破甲注入上了没）
 echo      4. 输入          /bilibili qr （扫码登录 B 站）
 echo      5. 输入          /yunx         （网盘入口：open/login 打开登录页并导入 cookie）
-echo.
-echo    ● 桌面操作（cua）
-echo.
-echo      装完就能用，默认不弹窗——截屏、点鼠标、敲键盘都直接做。
-echo.
-echo      为什么默认不拦：每点一下问一次，人很快就会闭眼点允许，
-echo      那这道闸就只剩噪音。代价是坐标由模型给，它不判断该不该点。
-echo.
-echo      想恢复确认，设一个环境变量再重开 Pi：
-echo         set PI_CUA_GUARD=ask
-echo.
-echo      可选值：off 全放行（默认）/ ask 每次都问 / session 问一次 / block 全拒
-echo      也可以写进 ~/.pi/agent/settings.json：
-echo         { "cuaGuard": { "mode": "ask" } }
-echo.
-echo      如果 /reload 后没多出 11 个 cua_* 工具，
-echo      说明 npm install 没成功，或者不是 Windows。
 echo.
 echo    ● 下载（内置引擎，零依赖）
 echo.

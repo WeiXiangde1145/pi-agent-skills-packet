@@ -18,9 +18,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
-import { HOME, discoverAll } from './lib/discover.mjs'
-import { findReaServer } from './lib/discover.mjs'
-import { loadCua } from './lib/cua.mjs'
+import { HOME, discoverAll, findReaServer } from './lib/discover.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const argv = new Set(process.argv.slice(2))
@@ -53,8 +51,7 @@ const ASCII = argv.has('--ascii')
  * say(中文, 英文)。ASCII 模式打英文，否则打中文。
  *
  * 为什么要两套文案而不是机械替换：cmd 936 下 UTF-8 的中文是问号，
- * 但「把中文逐字换成英文」得到的是 `note?cua ready?adds 11 ? cua_*` 这种
- * 谁都看不懂的东西。写一套短的英文，人一眼能读完，比硬凑强。
+ * 机械替换会得到无法阅读的提示。写一套短英文，人一眼能读完。
  */
 const say = (zh, en) => console.log(ASCII ? (en ?? zh) : zh)
 /** 配置里的 description 也要双语 —— 它会被 say(text) 原样打出来。 */
@@ -68,9 +65,7 @@ const LEGACY_NABIUHS_DIR = path.join(HOME, '.pi', 'nabiuhs')
 const RUNTIME_ITEMS = [
   'server.mjs',
   'lib',
-  'vendor',
   'prompts',
-  'node_modules',
   'package.json',
   'mcp.example.json',
   'extension',
@@ -183,7 +178,6 @@ const rows = [
   ['freesearch MCP', 'freesearch', found.freeSearchServer, 'DSH_FREESEARCH_MCP'],
   ['bili MCP', 'bili', found.bili?.script ?? null, 'DSH_BILI_MCP'],
   ['bili Python', 'bili py', found.bili?.python ?? null, 'DSH_BILI_PYTHON'],
-  ['cua core', 'cua core', found.cua, 'DSH_CUA_CORE'],
   // firecrawl 不在本机，看的是有没有配 key（无 key 也能用，只是少两个工具）
   ['firecrawl',
    'firecrawl',
@@ -218,26 +212,6 @@ if (!found.freeSearchServer || !found.bili) {
   say('提示：freesearch / bili 缺了不影响 dsh-bridge 本体，只是少那两组工具。',
     'note: freesearch / bili missing is fine, just fewer tools.')
 }
-let cuaReady = false
-if (found.cua) {
-  let cuaOk
-  try {
-    cuaOk = loadCua()
-  } catch (e) {
-    cuaOk = { core: null, error: e?.message || String(e) }
-  }
-  if (cuaOk.core) {
-    cuaReady = true
-    say('提示：cua 可用，将多出 11 个 cua_* 桌面操作工具。',
-        'note: cua ready, +11 cua_* desktop tools.')
-  } else {
-    say(`提示：cua 文件在，但加载失败（${cuaOk.error}）。`,
-      `note: cua files present but load failed (${cuaOk.error}).`)
-    say('      多半是没跑 npm install，或不是 Windows。修好后重启即生效。',
-      '      probably missing npm install, or not Windows. Fix then restart.')
-  }
-}
-
 const fc = found.firecrawl
 say(`提示：download 是内置引擎（Node 原生 http/https，Range 多段 + 断点续传），5 个工具，零依赖。`,
   'note: download is a built-in engine (native http/https, range segments + resume), 5 tools, zero deps.')
@@ -288,10 +262,10 @@ if (found.bili) {
 servers['dsh-bridge'] = {
   command: 'node',
   args: [path.join(TO_RUNTIME ? RUNTIME_DIR : HERE, 'server.mjs')],
-  exposure: 'direct',
+  exposure: 'deferred',
   description: desc(
-    'dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎 + yunx 网盘解析 + DeepSeek 网页版识图（24 个基础工具；cua 可用时再 +11，firecrawl 配 key 再 +2）——人格与破甲由 nabiuhs 扩展强注入，不在这层',
-    'prompt-zh rules + cua desktop control + firecrawl web scraping + built-in download engine + yunx cloud-drive resolver + DeepSeek web vision (vision_ask / vision_status / vision_login, chat.deepseek.com) (24 base tools; +11 when cua ready, +2 more with a firecrawl key) -- persona + breach layer are injected by the nabiuhs extension, not here'
+    '按需加载的工具组：中文规则、网页抓取、下载、网盘解析、DeepSeek 网页识图与人格记忆；人格提示词由 Pi 扩展注入',
+    'On-demand tools: Chinese rules, web scraping, downloads, cloud-drive resolution, DeepSeek web vision, and persona memory; prompt injection is handled by the Pi extension'
   ),
 }
 
@@ -324,8 +298,8 @@ if (!WRITE && !TO_EXT && !TO_PACKAGES && !TO_AGENTS && !TO_RUNTIME) {
     'add --write to write ./mcp.json, add --to-pi to also install to ~/.pi/agent/mcp.json')
   say('加 --to-runtime 把运行副本复制到 ~/.pi/dsh-bridge（--to-pi 自动包含）',
     'add --to-runtime to copy the runtime into ~/.pi/dsh-bridge (implied by --to-pi)')
-  say('加 --to-extension 安装 /bilibili、cua-guard、nabiuhs、/purge、/yunx、/dslogin 扩展到 ~/.pi/agent/extensions/',
-    'add --to-extension to install /bilibili, cua-guard, nabiuhs, /purge, /yunx and /dslogin extensions')
+  say('加 --to-extension 安装 /bilibili、provider-debug、nabiuhs、/purge、/yunx、/dslogin 扩展到 ~/.pi/agent/extensions/',
+    'add --to-extension to install /bilibili, provider-debug, nabiuhs, /purge, /yunx and /dslogin extensions')
   say('加 --to-packages 把 pi-context-view / pi-md-render 装进 ~/.pi/agent/settings.json 的 packages',
     'add --to-packages to install pi-context-view / pi-md-render into settings.json packages')
   say('加 --to-agents 装人格+破甲档案：prompts/AGENTS.md → ~/.pi/agent/AGENTS.md（弱）与 ~/.pi/shezhi/agent.md（强注入源）',
@@ -456,24 +430,6 @@ if (TO_EXT) {
     '\nrun /reload in Pi, then try /bilibili qr.')
   }
 
-  // ── cua 安全闸 ───────────────────────────────────────────────────────────
-  // 单独一个目录：它跟 /bilibili 毫无关系，混在一起将来改一个会碰坏另一个。
-  const guardSrc = path.join(HERE, 'extension', 'cua-guard.ts')
-  if (existsSync(guardSrc)) {
-    const guardDir = path.join(HOME, '.pi', 'agent', 'extensions', 'cua-guard')
-    mkdirSync(guardDir, { recursive: true })
-    const guardDest = path.join(guardDir, 'index.ts')
-    if (existsSync(guardDest)) copyFileSync(guardDest, guardDest + '.bak')
-    copyFileSync(guardSrc, guardDest)
-    say(`\n已安装 cua 安全闸到 ${guardDir}`, `\ninstalled cua safety gate at ${guardDir}`)
-    say('  拦截 cua_click / drag / key / type / paste / focus / shot，会话级确认',
-      '  gates cua_click / drag / key / type / paste / focus / shot, session-level confirm')
-    if (!cuaReady) {
-      say('  注意：cua 本体没起来（见上面的提示），这个闸现在没东西可拦。',
-      '  note: cua backend is not up, this gate has nothing to guard right now.')
-    }
-  }
-
   // ── nabiuhs：人格 + 破甲（强注入）────────────────────────────────────────
   // 跟 AGENTS.md 那条轨是同一份内容，区别只在「谁把它塞进系统提示词」：
   // AGENTS.md 是 Pi 自己读进来（弱），扩展在 before_agent_start 里整段改写（强）。
@@ -567,6 +523,22 @@ if (TO_EXT) {
   } else {
     say('\n⚠️ 没找到 extension/dslogin.ts，/dslogin 跳过。',
       '\n!! extension/dslogin.ts not found, /dslogin skipped.')
+  }
+
+  // ── provider-debug：自动清洗泄漏的 thinking 标签 ─────────────────────────
+  const debugSrc = path.join(HERE, 'extension', 'provider-debug.ts')
+  if (existsSync(debugSrc)) {
+    const debugDir = path.join(HOME, '.pi', 'agent', 'extensions', 'provider-debug')
+    mkdirSync(debugDir, { recursive: true })
+    const debugDest = path.join(debugDir, 'index.ts')
+    if (existsSync(debugDest)) copyFileSync(debugDest, debugDest + '.bak')
+    copyFileSync(debugSrc, debugDest)
+    say(`\n已安装 provider-debug 到 ${debugDir}`, `\ninstalled provider-debug at ${debugDir}`)
+    say('  thinking 标签清洗默认开启；诊断日志用 /provider-debug on 开启。',
+      '  thinking-tag cleanup is always on; enable diagnostics with /provider-debug on.')
+  } else {
+    say('\n⚠️ 没找到 extension/provider-debug.ts，自动清洗扩展跳过。',
+      '\n!! extension/provider-debug.ts not found, provider cleanup skipped.')
   }
 }
 

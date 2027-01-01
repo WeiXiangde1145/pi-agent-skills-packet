@@ -1,7 +1,7 @@
 {
   "name": "pi-agent-skills-packet",
   "version": "1.14.0",
-  "description": "MCP bridge that gives Pi the dsh-prompt-zh Chinese-thinking rules, dsh-cua Windows desktop control (screenshot / mouse / keyboard), Firecrawl web scraping, a built-in download engine, a YunX-style cloud-drive resolver (browser login page + cookie import + direct-link resolve + download), and DeepSeek web vision (vision_ask / vision_status / vision_login via chat.deepseek.com, session auto-deleted), plus a REA reverse-engineering MCP server (rea mcp, 288 tools, deferred via tool_search), one-command wiring for dsh-free-search and dsh-bili-subagent, a Bilibili QR-login extension, a cua safety guard extension, a /yunx cloud-drive login extension, a /dslogin DeepSeek login extension, and the nabiuhs persona + breach-layer package (AGENTS.md profile + before_agent_start system-prompt injection).",
+  "description": "MCP bridge for Pi with Chinese prompt rules, on-demand web search and scraping, resumable downloads, cloud-drive resolution, DeepSeek web vision, REA reverse engineering, Bilibili tools, and persona support. Includes a Pi extension that automatically cleans leaked thinking tags before messages are persisted.",
   "type": "module",
   "bin": {
     "pi-agent-skills-packet": "./server.mjs"
@@ -12,7 +12,6 @@
     "install.mjs",
     "install.bat",
     "lib/",
-    "vendor/",
     "extension/",
     "scripts/",
     "prompts/",
@@ -22,7 +21,7 @@
     "test/"
   ],
   "scripts": {
-    "check": "node probe/selftest.mjs && node test/mcp-concurrency-probe.mjs",
+    "check": "node probe/selftest.mjs && node test/provider-debug-probe.mjs && node test/nabiuhs-probe.mjs && node test/firecrawl-probe.mjs && node test/dsvision-probe.mjs && node test/yunx-probe.mjs && node test/mcp-concurrency-probe.mjs",
     "probe": "node probe/probe.mjs",
     "install:config": "node install.mjs --write"
   },
@@ -40,12 +39,9 @@
     "extension",
     "tui",
     "client",
-    "cua",
     "download",
     "downloader",
     "resume",
-    "computer-use",
-    "win32",
     "automation",
     "vision",
     "image",
@@ -69,9 +65,5 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/WeiXiangde1145/pi-agent-skills-packet.git"
-  },
-  "dependencies": {
-    "koffi": "2.16.4",
-    "jpeg-js": "0.4.4"
   }
 }

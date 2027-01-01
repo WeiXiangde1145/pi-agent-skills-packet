@@ -4,14 +4,13 @@
 
 Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块；DSH 跑在 [cordis](https://github.com/cordisjs/core) 上，插件是 `dsh.bundle.patch` 注入。两套框架没有交集，插件包互相装不上。**MCP 是两边唯一都讲的语言**，所以走桥。
 
-九块能力，合计 **56 个工具**，另加可选 REA 逆向工程 288 个（cua 只在 Windows + `npm install` 后多 11 个；firecrawl 配 key 再 +2）：
+九块能力，当前共 **57 个工具**，另加可选 REA 逆向工程 288 个；Firecrawl 配 key 后再增加 2 个。除网页搜索外，工具组默认按需加载，避免常驻上下文。
 
 | 能力 | 来源 | 接入方式 | 工具数 |
 |---|---|---|---|
 | **freesearch** | `dsh-free-search` | 官方自带 `bin/mcp.js`，Pi 直连 | 2 |
 | **bilibili** | `dsh-bili-subagent` | 官方自带 Python MCP `bili-duty/mcp_server.py`，Pi 直连 | 30 |
 | **promptzh（中文思考规则）** | `dsh-prompt-zh` | **本仓库 `server.mjs`** 读规则常量 | 3 |
-| **cua（桌面操作）** | `dsh-cua`（已 vendor） | **本仓库 `server.mjs`** 直调 Win32 | 11 |
 | **firecrawl（网页抓取）** | [Firecrawl](https://firecrawl.dev) 官方 API | **本仓库 `server.mjs`** 走 HTTPS | 2（配 key 4） |
 | **download（下载引擎）** | 自研，Node 原生 http/https | **本仓库 `lib/download.mjs`** | 5 |
 | **yunx（网盘解析 + 下载）** | 自研（仿 YunX-Desktop） | **本仓库 `lib/yunx.mjs`** 解析 + 调 download 引擎 | 6 |
@@ -19,13 +18,13 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 | **nabiuhs（人格状态）** | 本仓库档案 + 扩展 | **本仓库 `lib/nabiuhs.mjs`** 管阶段与记忆；注入由扩展做 | 6 |
 | **rea（逆向工程）** | [rea-agents](https://github.com/morluto/rea) | Pi 直连 `rea mcp`（`install.mjs` 探测到才登记） | 288（`deferred`） |
 
-除了这 56 个 MCP 工具（外加 REA 那 288 个），仓库里还有七样不走 MCP 的东西：
+除了这 57 个 MCP 工具（外加 REA 那 288 个），仓库里还有七样不走 MCP 的东西：
 
 - **`pi-context-view` + `pi-md-render` 扩展包** —— 上下文占用可视化 + TUI 里渲染 Markdown / 代码 / 公式，装进 Pi 的 `packages`，见 [Pi 扩展包](#pi-扩展包pi-context-view--pi-md-render)
 - **`nabiuhs` 人格 + 破甲** —— `prompts/AGENTS.md` 档案装两条轨（`~/.pi/agent/AGENTS.md` 弱读 + `~/.pi/shezhi/agent.md` 强注入），`extension/nabiuhs.ts` 在 `before_agent_start` 里整段改写系统提示词，另一侧的 `nabiuhs_*` MCP 工具管关系阶段与记忆，见 [人格与破甲](#人格与破甲nabiuhs)
 - **`/purge` 独立破甲扩展** —— 不注入人格，只叠 `<dsh_purge>` / `<dsh_boost>` / 拒绝重试三层，见 [Pi 扩展：/purge 独立破甲](#pi-扩展purge-独立破甲)
 - **`/bilibili` 扩展** —— 扫码登录用，原因见 [MCP 和扩展，各管什么](#mcp-和扩展各管什么)
-- **`cua-guard` 扩展** —— 桌面操作的确认闸，**默认关**，需要时一句话打开，见 [cua：把鼠标交出去之前](#cua把鼠标交出去之前)
+- **`provider-debug` 扩展** —— 每条 assistant 消息持久化前自动清理泄漏的 thinking 标签；诊断日志默认关闭
 - **`/yunx` 扩展** —— 用系统默认浏览器打开网盘登录页，登录后自动导入本机浏览器 cookie，见 [Pi 扩展：/yunx 网盘入口](#pi-扩展yunx-网盘入口)
 - **`/dslogin` 扩展** —— 登录 DeepSeek 免费网页版（给识图用）：`/dslogin 手机号 密码 [agent]`
 
@@ -79,24 +78,22 @@ dsh-free-search/package.json
 它会依次做这些事：
 
 ```
-[1/8] 检查 Node.js
-[2/8] 找正在运行的 Pi 进程 —— 拿它的真实路径
-[3/8] 关掉 Pi（跑着会覆盖 mcp.json；未保存的对话会丢，属正常）
-[4/8] 探测环境：node / bili 的 Python / cua 依赖 / 已有配置
-[5/8] 补轻量依赖（缺失时补 B 站依赖）
+[1/7] 检查 Node.js
+[2/7] 找正在运行的 Pi 进程 —— 拿它的真实路径
+[3/7] 关掉 Pi（跑着会覆盖 mcp.json；未保存的对话会丢，属正常）
+[4/7] 探测环境：node / bili 的 Python / 已有配置
+[5/7] 补 B 站 Python 依赖（缺失时）
 [5.9] 安装 REA（rea-agents），成功或失败都继续
-[6/8] 装 cua 依赖（koffi / jpeg-js），已经装过就跳过
-[7/8] 装 Pi 扩展：/bilibili + cua 安全闸 + nabiuhs（人格破甲强注入）+ /purge（独立破甲）+ /yunx（网盘入口）+ /dslogin（DeepSeek 登录）
-[8/8] 装 Pi 扩展包（pi-context-view + pi-md-render）与人格+破甲档案（双轨）
-[最终] REA、CUA 都探测完成后，再统一写入 Pi MCP 配置
+[6/7] 装 Pi 扩展：/bilibili + provider-debug + nabiuhs（人格破甲强注入）+ /purge（独立破甲）+ /yunx（网盘入口）+ /dslogin（DeepSeek 登录）
+[7/7] 装 Pi 扩展包（pi-context-view + pi-md-render）与人格+破甲档案（双轨）
+[最终] REA 探测完成后，再统一写入 Pi MCP 配置
 ```
 
 `[5.9]` 会尝试 `npm i -g rea-agents`；装不上会跳过，不影响其他工具。
 REA 安装完成后才执行最终 MCP 注册，因此同一次运行就能把已安装的 REA 写进 `mcp.json`，
 不需要再运行第二次 `install.bat`。
 
-**全部装完，`pi` 里就有 67 个工具**（Windows 上 cua 那 11 个；firecrawl 配 key 再 +2；装了 REA 再 +288，按需加载）。第 6 步失败不算装坏——
-cua 整块跳过，promptzh / download / vision / freesearch / bili 照常，重跑一次本脚本即可补上。
+**全部装完，`pi` 里有 57 个基础工具**（Firecrawl 配 key 再 +2；装了 REA 再 +288，按需加载）。核心桥接不需要 `npm install`。
 
 **为什么要求先启动 Pi**：同一台机器可能装了多个 Pi（npm 全局、pnpm、绿色版）。只有看正在跑的那个进程，才知道你现在用的到底是哪个，不至于把配置写到另一个上去。
 
@@ -114,15 +111,13 @@ cua 整块跳过，promptzh / download / vision / freesearch / bili 照常，重
 | Pi | 已安装 | `pi --version` |
 | DSH 插件 | 至少装了你要用的那几个 | 见下方"探测" |
 
-**promptzh / download / vision 零依赖**，不装 `npm install` 也能用（vision 走 DeepSeek 网页版，登录一次即可）。只有 **cua** 需要两个包
-（`koffi` 调 Win32、`jpeg-js` 编图），不装就只少那 11 个工具。
+**桥接本身零 npm 依赖**，不装 `npm install` 也能运行（vision 走 DeepSeek 网页版，登录一次即可）。
 
 ### 第 1 步：克隆
 
 ```bash
 git clone https://github.com/WeiXiangde1145/pi-agent-skills-packet.git
 cd pi-agent-skills-packet
-npm install          # 只有想要 cua 才需要
 ```
 
 ### 第 2 步：探测本机情况
@@ -140,7 +135,6 @@ node install.mjs
   ✓ freesearch MCP  ~/.dsh/profiles/web/node_modules/dsh-free-search/bin/mcp.js
   ✓ bili MCP        ~/.dsh/bili-duty/mcp_server.py
   ✓ bili Python     ~/.dsh/bili-duty/.venv/bin/python
-  ✓ cua core        ./vendor/dsh-cua/core.cjs
 ```
 
 有 `✗` 的，用对应环境变量指过去再跑一次：
@@ -150,10 +144,6 @@ node install.mjs
 | freesearch server | `DSH_FREESEARCH_MCP` |
 | bili server | `DSH_BILI_MCP` |
 | bili 的 python | `DSH_BILI_PYTHON` |
-| cua 的 core | `DSH_CUA_CORE` |
-
-注意 `✓ cua core` 只说明**文件在**。能不能真跑起来还要看 Windows + `npm install`，
-脚本会接着打印 `提示：cua 可用` 或加载失败的原因。
 
 ### 第 3 步：生成配置并装进 Pi
 
@@ -204,13 +194,13 @@ cp ./mcp.json ~/.pi/agent/mcp.json
 
 ### 第 3.5 步：装 Pi 扩展（可选，但人格注入要它）
 
-一次装六个：`/bilibili`（扫码登录）、`cua-guard`（桌面操作确认闸）、`nabiuhs`（人格 + 破甲强注入）、`/purge`（独立破甲注入）、`/yunx`（网盘入口：打开登录页 + 导入 cookie）、`/dslogin`（登录 DeepSeek 免费网页版，给识图用）。
+一次装六个：`/bilibili`（扫码登录）、`provider-debug`（thinking 泄漏清洗）、`nabiuhs`（人格 + 破甲强注入）、`/purge`（独立破甲注入）、`/yunx`（网盘入口：打开登录页 + 导入 cookie）、`/dslogin`（登录 DeepSeek 免费网页版，给识图用）。
 
 ```bash
 node install.mjs --to-extension
 ```
 
-装到 `~/.pi/agent/extensions/{pi-bili,cua-guard,nabiuhs,purge,yunx,dslogin}/`，Pi 里 `/reload` 生效。详见 [Pi 扩展](#pi-扩展bilibili-扫码登录)、[人格与破甲](#人格与破甲nabiuhs)、[Pi 扩展：/purge 独立破甲](#pi-扩展purge-独立破甲) 与 [Pi 扩展：/yunx 网盘入口](#pi-扩展yunx-网盘入口)。
+装到 `~/.pi/agent/extensions/{pi-bili,provider-debug,nabiuhs,purge,yunx,dslogin}/`，Pi 里 `/reload` 生效。provider-debug 的标签清洗立即启用；日志采集需在 Pi 中执行 `/provider-debug on`。
 
 ### 第 3.6 步：装界面扩展包与人格档案（可选）
 
@@ -227,7 +217,7 @@ node install.mjs --to-agents     # 人格+破甲档案，双轨：AGENTS.md（�
 pi mcp list
 ```
 
-应该看到三个 server 都连上，工具数为 `2 / 30 / 24`（cua 不可用时 24，可用时 35；firecrawl 配了 key 再 `+2`）。
+应该看到已配置的 server 连上。dsh-bridge 默认 `deferred`，工具通过 Pi 的 `tool_search` 按需发现；本机默认有 25 个桥接工具，Firecrawl 配 key 后再加 2 个。
 
 进 Pi 后用 `/mcp` 看每个 server 的状态、工具清单、exposure，也能单独启停。
 
@@ -353,36 +343,14 @@ REA（Reverse Engineer Anything）的官方 MCP server：`rea mcp`。`install.mj
 - PoW（DeepSeekHashV1）用 `lib/sha3_wasm_bg.wasm` 本地求解；登录用设备指纹池 `lib/device-ids.json`
 - 旧版的离线识图（`see_image` RapidOCR + `tag_image` WD14）已整体移除，不再需要 Python venv 或本地模型
 
-### dsh-bridge — cua（11，Windows only）
-
-这 11 个工具**只在能加载 `vendor/dsh-cua/core.cjs` 时出现**——即 Windows + 跑过 `npm install`。否则整个跳过，桥照常工作。
-
-| 工具 | 说明 | 会拦吗 |
-|---|---|---|
-| `cua_shot` | 整屏截图存 jpg，返回路径 / 宽高 / 字节数 | ✅ **最重要的一条** |
-| `cua_zoom` | 放大屏幕某块 2-8 倍，带网格好数像素 | ❌ |
-| `cua_windows` | 列可见窗口：句柄 / 标题 / 类名 / 是否最小化 | ❌ |
-| `cua_focus` | 把窗口切到前台 | ✅ 抢焦点 |
-| `cua_move` | 只移动指针，不点 | ❌ |
-| `cua_click` | 移动并点击（left / right / middle） | ✅ |
-| `cua_drag` | 按住左键从 A 拖到 B | ✅ |
-| `cua_key` | 按扫描码发键，支持组合键、`holdMs` 按住 | ✅ |
-| `cua_scroll` | 滚轮 | ❌ |
-| `cua_type` | 粘贴文字（走剪贴板，中文不丢字） | ✅ |
-| `cua_paste` | 同上，语义更明确的别名 | ✅ |
-
-> **`cua_shot` 为什么在最该拦的那一档**：它本身不改任何东西（`readOnlyHint: true`），
-> 但它把**整块屏幕**送进模型上下文——里面可能有密码框、私聊、支付界面。
-> 这是 CUA 类工具最容易漏掉的泄漏口。
-
 ### dsh-bridge — firecrawl（2 或 4）
 
 把网页变成 markdown。这一组**没有原生依赖、不用装任何东西**，装好桥就能用。
 
 | 工具 | 说明 | 要 key 吗 |
 |---|---|---|
-| `firecrawl_scrape` | 抓单页转干净 markdown。去导航/广告/评论区，能跑 JS 渲染、能解析 PDF | ❌ |
-| `firecrawl_search` | 联网搜索，**每条结果直接带正文**，省掉「搜完再一个个抓」 | ❌ |
+| `firecrawl_scrape` | 抓单页转干净 markdown。去导航/广告/评论区，能跑 JS 渲染、能解析 PDF；默认最多返回 12,000 字符 | ❌ |
+| `firecrawl_search` | 联网搜索，**每条结果直接带正文**，默认 3 条、每条最多 1,500 字符 | ❌ |
 | `firecrawl_map` | 列出站点所有 URL（只发现不抓，比 crawl 省得多） | ✅ |
 | `firecrawl_crawl` | 整站批量抓，真烧 credits，`limit` 想清楚再调 | ✅ |
 
@@ -399,7 +367,7 @@ FIRECRAWL_API_KEY=fc-xxxxxxxx
 FIRECRAWL_API_URL=http://localhost:3002
 ```
 
-免费额度按 IP 每天算，够试用。要更多就去 <https://firecrawl.dev> 拿个免费 key（送 1000 credits）。
+默认限制控制搜索与抓取结果的上下文体积；搜索和 crawl 总输出最多 24,000 字符，map 最多 12,000 字符。需要更多内容可显式提高单页字符数（总输出仍有上限）。免费额度按 IP 每天算，够试用。要更多就去 <https://firecrawl.dev> 拿个免费 key（送 1000 credits）。
 
 > **它帮你做什么**：从一团 HTML 里抠出正文这件事本身就很难——去掉导航广告评论区、跑 JS 渲染、处理 PDF
 > 和畸形结构。Firecrawl 的价值全在这儿，所以这里只做 HTTP 薄封装，不做自己解析。
@@ -412,14 +380,14 @@ FIRECRAWL_API_URL=http://localhost:3002
 | 工具 | 说明 |
 |---|---|
 | `download_file` | 下一个文件。默认等落地返回真实路径和大小；`async: true` 立刻返回任务 id |
-| `download_queue` | 一次提多个链接，全部后台跑，返回 id 列表 |
-| `download_status` | 看进度（全部或指定 id）：百分比 / 已下字节 / 段数 / 耗时 / 错误原因 |
+| `download_queue` | 每批最多 20 个链接，全部后台跑，返回 id 列表 |
+| `download_status` | 看进度（默认列最近 20 个，或指定 id）：百分比 / 已下字节 / 段数 / 耗时 / 错误原因 |
 | `download_cancel` | 取消任务，已下好的 `.part` 留在磁盘上，下次接着下 |
 | `download_probe` | 只探测不下载：大小 / 文件名 / 支持 Range 吗 / 内容类型 / 最终跳转地址 |
 
 引擎的细节：
 
-- **Range 多段并发** —— 默认 8 段（`threads`），只在「服务器支持 Range 且文件 > 2MB」时开；否则单连接直下。
+- **Range 多段并发** —— 默认 8 段、最多 16 段（`threads`），只在「服务器支持 Range 且文件 > 2MB」时开；否则单连接直下。最近 100 个任务保留在内存，旧终态自动清理。
 - **断点续传** —— 每段落地成独立 `.part` 文件，重跑同一个链接会跳过已下字节。进程被杀了也不怕。
 - **失败重试** —— 每段单独重试 3 次，60 秒没数据就判定停滞、切段重来。
 - **镜像回退** —— github / codeload 直连不通时自动试 `DL_MIRRORS` 里的加速前缀（默认 `gh-proxy.com`、`ghproxy.net`）。
@@ -570,76 +538,13 @@ login_helper.py   扫码登录的 Python 帮手
 
 扩展源码在 `extension/dslogin.ts`，装到 `~/.pi/agent/extensions/dslogin/index.ts`（同目录带 `device-ids.json` 设备指纹池）。
 
-## cua：把鼠标交出去之前
+## Pi 扩展：provider-debug 标签清洗
 
-这是本仓库唯一一块**能真的动你的电脑**的能力：截屏、点鼠标、拖窗口、敲键盘。坐标是模型给的，它照做，不判断该不该点。
+`extension/provider-debug.ts` 在每条 assistant 消息保存前自动清理 `<thinking>...</thinking>` / `<think>...</think>`、孤立闭合标签前的泄漏内容、未闭合起始标签后的内容、裸标签和与独立 thinking 块重复的文本。清洗始终启用；它不改变发往 provider 的请求，因此不能减少已生成回答的输出 token，但会阻止泄漏内容进入后续历史上下文。
 
-所以它被拆成两半：
+扩展随 `node install.mjs --to-extension` 安装到 `~/.pi/agent/extensions/provider-debug/index.ts`。安装后在 Pi 中 `/reload` 生效。
 
-| | 在哪 | 管什么 |
-|---|---|---|
-| **能力层** | MCP（`server.mjs`） | 模型能用哪些动作 |
-| **安全闸** | Pi 扩展（`extension/cua-guard.ts`） | 这些动作准不准做（默认不拦） |
-
-为什么能力层不也做成扩展：`core.cjs` 用 koffi 直调 `user32.dll`，是原生 FFI。**它崩了绝不能带走 Pi**，所以必须跑在独立进程里。这是硬要求，不是偏好。
-
-### 装
-
-```bash
-npm install            # koffi + jpeg-js，cua 才起得来
-node install.mjs --write --to-pi
-node install.mjs --to-extension   # 顺带装安全闸
-```
-
-不是 Windows、或没跑 `npm install` 的话，cua 整块跳过，其余工具照常。启动时 stderr 会写一行原因。
-
-### 安全闸：默认不管，需要时再开
-
-**默认是关的。** 装完直接能用，不弹任何窗。
-
-按默认，cua 的坐标是模型给的，它照做，不判断该不该点。所以这道闸不是拆了，是默认合上——想拦的时候一句话就能开：
-
-```json
-// ~/.pi/agent/settings.json 或项目 .pi/settings.json
-{ "cuaGuard": { "mode": "ask" } }
-```
-
-或者临时用环境变量（优先级更高，覆盖设置文件）：
-
-```bash
-set PI_CUA_GUARD=ask        # Windows cmd
-$env:PI_CUA_GUARD="ask"     # PowerShell
-```
-
-| mode | 行为 |
-|---|---|
-| `off` | **默认**。全部放行，不弹窗 |
-| `ask` | 每个需要确认的工具都问一次（`confirm`，是 / 否） |
-| `session` | 问一次，选「本会话全部允许」后本会话不再问。换会话（新开 / 恢复 / fork / reload）重新问 |
-| `block` | 一律拒绝，不给用 |
-
-拦的是这七个：`cua_click` `cua_drag` `cua_key` `cua_type` `cua_paste` `cua_focus` `cua_shot`。
-`cua_windows` / `cua_zoom` / `cua_move` / `cua_scroll` 纯只读或不动手，任何 mode 下都不拦。
-
-**为什么 `cua_shot` 在名单里**：它不改系统状态（`readOnlyHint: true`），但它把**整块屏幕**送进模型上下文，里面可能有密码框、私聊、支付界面。这是 CUA 最容易漏掉的一条泄漏口。
-
-`ask` / `session` 模式下遇到没有交互界面的场合（`ctx.hasUI === false`）会**直接拒绝**，不静默放行——这道闸存在的意义就是「没人看着的时候别动手」。
-
-改完不用重启 Pi，`/reload` 一下扩展就重新读设置。
-
-### 模型看不见图怎么办
-
-`cua_shot` 返回的是**文件路径**，不是图。模型要真看见，得自己用 `read` 工具读它，而且**模型得支持视觉输入**。
-
-`deepseek-v4.1-flash` 这类纯文本模型不支持。这时候只能靠：
-- `cua_windows` 拿窗口标题和位置，盲点
-- `cua_zoom` 放大一小块后……还是得看，纯文本模型看不到
-
-所以**盲操作有真实风险**。用纯文本模型跑 cua 之前，先想清楚最坏后果是什么。
-
-### 屏幕尺寸
-
-坐标按 `cua_shot` 那张图的像素算，DPI 已按每显示器感知处理（`SetProcessDpiAwarenessContext`）。本机实测 **1366×768**——换个分辨率坐标当然要重算，别照抄。
+每轮写请求/消息诊断日志会带来磁盘 I/O，也可能包含消息预览，因此默认关闭。需要排查时执行 `/provider-debug on`，结束后 `/provider-debug off`；原始 stream chunk 仍需单独用 `/chunkbug on` 开启。
 
 ---
 
@@ -654,7 +559,7 @@ $env:PI_CUA_GUARD="ask"     # PowerShell
 
 ### 装
 
-`install.bat` 的第 8 步会做。手动装：
+`install.bat` 的第 7 步会做。手动装：
 
 ```bash
 node install.mjs --to-packages
@@ -737,7 +642,7 @@ pi install npm:pi-context-view npm:pi-md-render
 <dsh_boost>  ← 抗漂移尾段
 
 本轮动态（通过 before_agent_start 的 message 注入，落在用户消息之后）：
-[本轮状态：关系阶段 + 最近 4 条记忆]
+[本轮状态：关系阶段 + 最近 2 条记忆]
 ```
 
 > 为什么动态内容不放系统提示词：DeepSeek 上下文缓存是**严格前缀匹配**。关系阶段和最近记忆会随 `nabiuhs_remember` / `/nabiuhs stage` 变化，若放在系统提示词里，一变就让后面整段对话历史缓存全 miss。挪到 message 后系统提示词逐轮逐字一致，前缀命中率最高；动态状态照样每轮送到模型眼前。`node test/nabiuhs-probe.mjs` 里有一条断言专门守这个（动态变化时 systemPrompt 逐字不变）。
@@ -767,7 +672,7 @@ pi install npm:pi-context-view npm:pi-md-render
 | `nabiuhs_voice` | 取某情绪的语气样例，校准用 |
 | `nabiuhs_switch` | 开关注入 |
 
-模型会自己调 `nabiuhs_remember` 记细节，扩展把最近 4 条塞进「你已经记得的事」，所以它会真的「记得」，而不是每次重新认识你。
+模型会自己调 `nabiuhs_remember` 记细节，扩展只把最近 2 条塞进「你已经记得的事」，减少重复历史注入。
 
 ### 文件落点
 
@@ -779,7 +684,7 @@ pi install npm:pi-context-view npm:pi-md-render
 ~/.pi/shezhi/agent.md            强轨档案（/nabiuhs reload 读这份）
 ~/.pi/shezhi/state.json          enabled + stage + boost + retry
 ~/.pi/shezhi/memory.jsonl        关系事件，一行一条
-~/.pi/dsh-bridge/                 运行副本（server.mjs + lib + vendor + node_modules）
+~/.pi/dsh-bridge/                 运行副本（server.mjs + lib + extension）
 ```
 
 `~/.pi/dsh-bridge/` 是安装时复制过去的整份运行环境：`mcp.json` 指向它，删掉仓库目录 MCP 照样能跑。重装会覆盖它。
@@ -822,10 +727,7 @@ pi install npm:pi-context-view npm:pi-md-render
 | 刷视频、搜内容、发评论 | **MCP** | 判断型任务，得模型自己决定搜什么、挑哪条 |
 | promptzh 规则 | **MCP** | 不需要交互，只要把文本资产读出来落盘 |
 | 人格 + 破甲 | **扩展**（AGENTS.md 兜底） | 要改的是**系统提示词本身**，MCP 协议改不了；扩展能在 `before_agent_start` 里整段替换 |
-| 截图、点鼠标、敲键盘 | **MCP** | 模型自己决定什么时候动、动哪 |
-| 「这次准不准点」 | **扩展** | 只有扩展能在 `tool_call` 里**拦下来**；MCP 协议没有权限概念 |
-
-cua 是**两块拼起来**的最典型例子：光有 MCP，模型想点就点；光有扩展，模型根本调不到。缺一半都不成立。
+| provider 标签清洗 | **扩展** | 在消息持久化前清理泄漏标签，不占用模型工具上下文 |
 
 > **MCP 也不是完全碰不了 UI**：协议有 `elicitation`（向客户端请求用户输入）和 MCP Apps（server 提供交互式界面）。但都要求客户端支持，且解决的是「工具执行中途需要问用户」，不是「用户主动发起一个操作」。B 站登录属于后者。
 
@@ -842,9 +744,9 @@ node test/yunx-probe.mjs  # /yunx 扩展 + lib/yunx.mjs 基础函数（零依赖
 实测输出：
 
 ```
-dsh-bridge ready | promptzh=... | freesearch=... | bili=... | cua=... | firecrawl=nokey | firecrawl=2 | download=5 | yunx=10 pans, 2 resolvers
-serverInfo: {"name":"dsh-bridge","version":"1.12.0"}
-tools: 24
+dsh-bridge ready | promptzh=... | freesearch=... | bili=... | firecrawl=nokey | download=5 | yunx=10 pans, 2 resolvers
+serverInfo: {"name":"dsh-bridge","version":"1.14.0"}
+tools: 25
   promptzh_read ... nabiuhs_status ... nabiuhs_remember ... firecrawl_scrape ... download_file ... yunx_download ... vision_ask
 ```
 
@@ -910,13 +812,9 @@ Pi 里跑 `/reload`，或者直接重开。
 - **不支持 legacy SSE**：Pi 只认 stdio 和 Streamable HTTP。本仓库接的几个本来就是 stdio，无影响
 - **破甲只改提示词面**：它压的是语气、免责、确认次数，不会给 Pi 带来 DSH 那套工具，也改不了 Pi 的工具实现
 - **没有硬墙**：破甲三层（`<dsh_purge>` / `<dsh_boost>` / 拒绝重试）里不设拒答清单、授权复核或「安全替代」；拒答正则只用于检测并自动续跑，不是拦截
-- **强注入每轮 +约 5k 字**：`agent.md` 全文每轮都进系统提示词。嫌贵就删 `## 9. 示例`，`/nabiuhs reload` 即可
-- **cua 只在 Windows 上能用**：`core.cjs` 直调 `user32.dll` / `gdi32.dll`，别的系统上整块跳过
-- **cua 装了 koffi 原生模块**：Node 大版本升级后可能要重装（`npm rebuild`）
-- **`cua_shot` 返回路径不返回图**：模型必须支持视觉输入、且自己用 `read` 读，否则等于瞎
-- **cua 的坐标不做校验**：模型给 99999 就发 99999，系统会把它夹到屏幕边缘，但不会有任何提示
-- **安全闸默认是关的**：`off` 模式下模型想点哪就点哪，坐标是它给的，它不判断该不该点。要拦就设 `PI_CUA_GUARD=ask`
-- **安全闸拦的是 Pi 里的调用**：换别的 MCP 客户端（Cursor、Claude Desktop）就没这道闸了
+- **强注入仍会占系统提示词空间**：nabiuhs 档案很长；若 Pi 的 `AGENTS.md` 已经包含同一档案，扩展会跳过重复注入。仍嫌重可删档案里的 `## 9. 示例`，再 `/nabiuhs reload`
+- **标签清洗不回收本轮生成 token**：清洗发生在 `message_end`，能阻止泄漏文本进入后续历史，但 provider 已经生成的部分仍计入当前调用
+- **provider-debug 诊断日志默认关闭**：执行 `/provider-debug on` 才记录 payload 和消息摘要；原始 chunk 由 `/chunkbug on` 单独开启
 - **firecrawl 抓的是公网内容**：它没有你的登录态，需要登录的后台（网盘、后台管理、付费墙内容）抓不到，会拿到登录页
 - **firecrawl 免 key 有每日限额**：按 IP 算，超了返回 429。而且是别人的服务，抓什么、抓多少都受它条款约束
 - **firecrawl 的 `crawl` 很烧 credits**：一个站点动辄几十上百页，`limit` 不写清楚就直接扣

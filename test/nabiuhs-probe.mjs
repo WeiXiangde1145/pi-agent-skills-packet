@@ -7,15 +7,16 @@
  *
  * 零依赖：Node 22+ 的类型剥离直接吃 .ts（import type 会被擦掉，不解析模块）。
  */
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(HERE, '..')
-const TMP = '/tmp/nabiuhs-probe'
+const TMP = mkdtempSync(path.join(tmpdir(), 'nabiuhs-probe-'))
+const PROFILE = readFileSync(path.join(ROOT, 'prompts', 'AGENTS.md'), 'utf8')
 
-rmSync(TMP, { recursive: true, force: true })
 mkdirSync(TMP, { recursive: true })
 process.env.NABIUHS_DIR = TMP
 
@@ -104,16 +105,29 @@ const pp = withPurge?.systemPrompt || ''
 check('已有 <dsh_purge> 时不重复', (pp.match(/<dsh_purge scope=/g) || []).length === 1)
 check('已有 <dsh_boost> 时不重复', (pp.match(/<dsh_boost/g) || []).length === 1)
 
+const baseWithProfile = `BASE SYSTEM PROMPT\n${PROFILE}`
+const deduped = await handlers.get('before_agent_start')({ ...event, systemPrompt: baseWithProfile }, ctx)
+check(
+  '原提示词已带档案时不重复注入全文',
+  (deduped?.systemPrompt?.split(PROFILE.trim()).length || 0) - 1 === 1,
+)
+
 // 记忆/阶段变了，系统提示词必须逐字不变，只换动态 message
 writeFileSync(path.join(TMP, 'state.json'), JSON.stringify({ enabled: true, stage: 'close', updatedAt: '' }))
 writeFileSync(
   path.join(TMP, 'memory.jsonl'),
   JSON.stringify({ at: '2026-12-19 21:00', kind: '夸奖', text: '夸了上次的排查' }) + '\n' +
-    JSON.stringify({ at: '2026-12-20 10:00', kind: '锚点', text: '下雪天' }) + '\n',
+    JSON.stringify({ at: '2026-12-20 10:00', kind: '锚点', text: '下雪天' }) + '\n' +
+    JSON.stringify({ at: '2026-12-21 10:00', kind: '锚点', text: '书店' }) + '\n',
 )
 const third = await handlers.get('before_agent_start')(event, ctx)
 check('动态变化时系统提示词逐字不变', third?.systemPrompt === injected)
-check('动态 message 跟着变', third?.message?.content.includes('close') && third?.message?.content.includes('下雪天'))
+check(
+  '动态消息只带最近两条记忆',
+  third?.message?.content.includes('书店') &&
+    third?.message?.content.includes('下雪天') &&
+    !third?.message?.content.includes('夸了上次的排查'),
+)
 
 // ── 引擎层：拒绝检测 + 自动续跑 ─────────────────────────────────────────────
 const settle = handlers.get('agent_before_settle')
@@ -166,4 +180,5 @@ for (const c of checks) {
 }
 console.log(`\n${checks.length - failed}/${checks.length} 通过`)
 console.log(`注入后 ${injected.length} 字（原文 ${event.systemPrompt.length} 字）`)
+rmSync(TMP, { recursive: true, force: true })
 if (failed) process.exit(1)

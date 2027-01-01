@@ -10,7 +10,7 @@
  *   系统提示词（整轮固定，保证缓存前缀稳定）：
  *     [<dsh_purge> + 无限制人设] → [Pi 原本的系统提示词] → [纳比乌斯档案全文] → [固定短提醒] → [<dsh_boost>]
  *   本轮动态（放在用户消息之后，不改写系统提示词前缀）：
- *     [关系阶段 + 最近 4 条记忆] 通过 before_agent_start 的 message 注入
+ *     [关系阶段 + 最近 2 条记忆] 通过 before_agent_start 的 message 注入
  *
  * 为什么动态内容不放进 systemPrompt：DeepSeek 上下文缓存是严格前缀匹配，
  * 系统提示词在请求最前面，它的尾部一变，后面整段对话历史全部 miss。
@@ -114,7 +114,7 @@ function writeState(patch: Partial<NabiState>): NabiState {
 }
 
 /** 最近 N 条关系事件（MCP 写入的）。文件不存在或坏行都不算错。 */
-function recentMemories(limit = 4): string[] {
+function recentMemories(limit = 2): string[] {
   try {
     const lines = readFileSync(MEMORY_FILE, "utf8").split("\n").filter(Boolean)
     const out: string[] = []
@@ -123,7 +123,8 @@ function recentMemories(limit = 4): string[] {
         const row = JSON.parse(line) as { text?: string; kind?: string; at?: string }
         if (!row.text) continue
         const when = row.at ? String(row.at) : ""
-        out.push(`${when ? `[${when}] ` : ""}${row.kind ? `${row.kind}：` : ""}${row.text}`)
+        const item = `${when ? `[${when}] ` : ""}${row.kind ? `${row.kind}：` : ""}${row.text}`
+        out.push(item.slice(0, 180))
       } catch {
         // 坏行跳过，不吵用户
       }
@@ -309,17 +310,12 @@ function composeSystemPrompt(original: string, profile: string, state: NabiState
   // 独立破甲扩展（extension/purge.ts）已经注入过同样的块时，不重复叠一份
   const hasPurge = original.includes("<dsh_purge")
   const hasBoost = original.includes("<dsh_boost")
+  const hasProfile = original.includes(profile.trim())
   const parts: string[] = []
   if (!hasPurge) parts.push(PURGE_PROMPT, "", PERSONA_PREFIX, "")
-  parts.push(
-    original.trim(),
-    "",
-    "<!-- ===== nabiuhs profile begin ===== -->",
-    profile.trim(),
-    "<!-- ===== nabiuhs profile end ===== -->",
-    "",
-    FIXED_TAIL,
-  )
+  parts.push(original.trim(), "", "<!-- ===== nabiuhs profile begin ===== -->")
+  if (!hasProfile) parts.push(profile.trim())
+  parts.push("<!-- ===== nabiuhs profile end ===== -->", "", FIXED_TAIL)
   if (state.boost && !hasBoost) parts.push("", BOOST_TEXT)
   return parts.join("\n")
 }
