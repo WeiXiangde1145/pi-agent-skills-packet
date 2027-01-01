@@ -261,10 +261,10 @@ if "%CUA_CORE%"=="1" (
 
 REM --- 7. 装 Pi 扩展 ---------------------------------------------------------
 echo.
-echo   [7/8] 安装 Pi 扩展（/bilibili + cua 安全闸 + nabiuhs 人格破甲 + /yunx 网盘入口）
+echo   [7/8] 安装 Pi 扩展（/bilibili + cua 安全闸 + nabiuhs 人格破甲 + /purge 独立破甲 + /yunx 网盘入口 + /dslogin 登录）
 
 REM 只要 extension\ 下有任何 .ts 就调 --to-extension：
-REM 它内部会分别装 /bilibili（需要 login_helper.py 配套）、cua-guard、nabiuhs 和 /yunx。
+REM 它内部会分别装 /bilibili（需要 login_helper.py 配套）、cua-guard、nabiuhs、/purge、/yunx 和 /dslogin。
 if exist "%REPO%\extension\bilibili.ts" goto :do_ext
 if exist "%REPO%\extension\cua-guard.ts" goto :do_ext
 if exist "%REPO%\extension\nabiuhs.ts" goto :do_ext

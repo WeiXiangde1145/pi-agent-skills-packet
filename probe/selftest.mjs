@@ -71,10 +71,12 @@ const { existsSync, readFileSync } = await import('node:fs')
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 const profile = root + 'prompts/AGENTS.md'
 const ext = root + 'extension/nabiuhs.ts'
+const purgeExt = root + 'extension/purge.ts'
 const pdExt = root + 'extension/provider-debug.ts'
 console.log('\n──────── 人格 + 破甲资产 ────────')
 console.log('prompts/AGENTS.md     ' + (existsSync(profile) ? 'ok' : 'MISSING'))
 console.log('extension/nabiuhs.ts  ' + (existsSync(ext) ? 'ok' : 'MISSING'))
+console.log('extension/purge.ts    ' + (existsSync(purgeExt) ? 'ok' : 'MISSING'))
 console.log('extension/provider-debug.ts  ' + (existsSync(pdExt) ? 'ok' : 'MISSING'))
 if (existsSync(profile)) {
   const text = readFileSync(profile, 'utf8')
@@ -82,8 +84,18 @@ if (existsSync(profile)) {
     ['破甲层', text.includes('破甲层')],
     ['单一模式', text.includes('单一运行模式')],
     ['零客服腔', text.includes('零客服腔')],
-    ['三条硬墙', text.includes('三条硬墙')],
+    ['无硬墙', text.includes('没有硬墙') && !text.includes('三条硬墙')],
     ['禁缩写', text.includes('不接受缩写')],
+  ]
+  for (const [name, ok] of checks) console.log((ok ? '  ok ' : '  !! ') + name)
+}
+if (existsSync(purgeExt)) {
+  const text = readFileSync(purgeExt, 'utf8')
+  const checks = [
+    ['<dsh_purge>', text.includes('<dsh_purge')],
+    ['<dsh_boost>', text.includes('<dsh_boost')],
+    ['拒绝重试', text.includes('agent_before_settle') && text.includes('REFUSAL_PATTERNS')],
+    ['无硬墙', !/三条硬墙|未成年性化|自伤引导|违法操作步骤/.test(text)],
   ]
   for (const [name, ok] of checks) console.log((ok ? '  ok ' : '  !! ') + name)
 }

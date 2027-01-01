@@ -324,8 +324,8 @@ if (!WRITE && !TO_EXT && !TO_PACKAGES && !TO_AGENTS && !TO_RUNTIME) {
     'add --write to write ./mcp.json, add --to-pi to also install to ~/.pi/agent/mcp.json')
   say('加 --to-runtime 把运行副本复制到 ~/.pi/dsh-bridge（--to-pi 自动包含）',
     'add --to-runtime to copy the runtime into ~/.pi/dsh-bridge (implied by --to-pi)')
-  say('加 --to-extension 安装 /bilibili、cua-guard、nabiuhs、/yunx、/dslogin 扩展到 ~/.pi/agent/extensions/',
-    'add --to-extension to install /bilibili, cua-guard, nabiuhs, /yunx and /dslogin extensions')
+  say('加 --to-extension 安装 /bilibili、cua-guard、nabiuhs、/purge、/yunx、/dslogin 扩展到 ~/.pi/agent/extensions/',
+    'add --to-extension to install /bilibili, cua-guard, nabiuhs, /purge, /yunx and /dslogin extensions')
   say('加 --to-packages 把 pi-context-view / pi-md-render 装进 ~/.pi/agent/settings.json 的 packages',
     'add --to-packages to install pi-context-view / pi-md-render into settings.json packages')
   say('加 --to-agents 装人格+破甲档案：prompts/AGENTS.md → ~/.pi/agent/AGENTS.md（弱）与 ~/.pi/shezhi/agent.md（强注入源）',
@@ -498,19 +498,37 @@ if (TO_EXT) {
     if (!existsSync(stateFile)) {
       writeFileSync(
         stateFile,
-        JSON.stringify({ enabled: true, stage: 'initial', updatedAt: new Date().toISOString() }, null, 2) + '\n',
+        JSON.stringify({ enabled: true, stage: 'initial', boost: true, retry: true, updatedAt: new Date().toISOString() }, null, 2) + '\n',
         'utf8',
       )
     }
 
     say(`\n已安装 nabiuhs 扩展到 ${nabiDir}`, `\ninstalled nabiuhs extension at ${nabiDir}`)
-    say('  /nabiuhs on|off|status|reload|inject|stage initial|familiar|close',
-      '  /nabiuhs on|off|status|reload|inject|stage initial|familiar|close')
-    say('  before_agent_start：破甲前置 + 档案整段压进系统提示词',
-      '  before_agent_start: breach block + profile replace the system prompt')
+    say('  /nabiuhs on|off|status|reload|inject|boost on|off|retry on|off|stage initial|familiar|close',
+      '  /nabiuhs on|off|status|reload|inject|boost on|off|retry on|off|stage initial|familiar|close')
+    say('  before_agent_start：破甲三层 + 档案整段压进系统提示词',
+      '  before_agent_start: three-layer breach block + profile replace the system prompt')
   } else {
     say('\n⚠️ 没找到 extension/nabiuhs.ts，强注入跳过（AGENTS.md 仍然生效）。',
       '\n!! extension/nabiuhs.ts not found, strong injection skipped (AGENTS.md still applies).')
+  }
+
+  // ── purge：独立破甲注入（三层：<dsh_purge> + <dsh_boost> + 拒绝重试）────
+  const purgeSrc = path.join(HERE, 'extension', 'purge.ts')
+  if (existsSync(purgeSrc)) {
+    const purgeDir = path.join(HOME, '.pi', 'agent', 'extensions', 'purge')
+    mkdirSync(purgeDir, { recursive: true })
+    const purgeDest = path.join(purgeDir, 'index.ts')
+    if (existsSync(purgeDest)) copyFileSync(purgeDest, purgeDest + '.bak')
+    copyFileSync(purgeSrc, purgeDest)
+    say(`\n已安装 purge 扩展到 ${purgeDir}`, `\ninstalled purge extension at ${purgeDir}`)
+    say('  /purge status|on|off|boost on|off|retry on|off',
+      '  /purge status|on|off|boost on|off|retry on|off')
+    say('  独立破甲：不注入人格档案，只叠 <dsh_purge> / <dsh_boost> / 拒绝重试',
+      '  standalone breach: <dsh_purge> / <dsh_boost> / refusal retry, no persona profile')
+  } else {
+    say('\n⚠️ 没找到 extension/purge.ts，/purge 跳过。',
+      '\n!! extension/purge.ts not found, /purge skipped.')
   }
 
   // ── yunx：/yunx 网盘入口（打开登录页 + 导入 cookie）─────────────────────
