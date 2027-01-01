@@ -1,7 +1,7 @@
 {
   "name": "pi-agent-skills-packet",
-  "version": "1.13.0",
-  "description": "MCP bridge that gives Pi the dsh-prompt-zh Chinese-thinking rules, dsh-cua Windows desktop control (screenshot / mouse / keyboard), Firecrawl web scraping, a built-in download engine, a YunX-style cloud-drive resolver (browser login page + cookie import + direct-link resolve + download), and offline vision (RapidOCR text reading + WD14 Danbooru anime tagger), plus a REA reverse-engineering MCP server (rea mcp, 288 tools, deferred via tool_search), one-command wiring for dsh-free-search and dsh-bili-subagent, a Bilibili QR-login extension, a cua safety guard extension, a /yunx cloud-drive login extension, a provider-debug extension (jsonl request/stream/message logging + thinking-leak cleanup, /chunkbug toggle), and the nabiuhs persona + breach-layer package (AGENTS.md profile + before_agent_start system-prompt injection).",
+  "version": "1.14.0",
+  "description": "MCP bridge that gives Pi the dsh-prompt-zh Chinese-thinking rules, dsh-cua Windows desktop control (screenshot / mouse / keyboard), Firecrawl web scraping, a built-in download engine, a YunX-style cloud-drive resolver (browser login page + cookie import + direct-link resolve + download), and DeepSeek web vision (vision_ask / vision_status / vision_login via chat.deepseek.com, session auto-deleted), plus a REA reverse-engineering MCP server (rea mcp, 288 tools, deferred via tool_search), one-command wiring for dsh-free-search and dsh-bili-subagent, a Bilibili QR-login extension, a cua safety guard extension, a /yunx cloud-drive login extension, a /dslogin DeepSeek login extension, and the nabiuhs persona + breach-layer package (AGENTS.md profile + before_agent_start system-prompt injection).",
   "type": "module",
   "bin": {
     "pi-agent-skills-packet": "./server.mjs"
@@ -24,8 +24,7 @@
   "scripts": {
     "check": "node probe/selftest.mjs && node test/mcp-concurrency-probe.mjs",
     "probe": "node probe/probe.mjs",
-    "install:config": "node install.mjs --write",
-    "install:vision": "node install.mjs --vision"
+    "install:config": "node install.mjs --write"
   },
   "keywords": [
     "mcp",
@@ -49,12 +48,7 @@
     "win32",
     "automation",
     "vision",
-    "ocr",
     "image",
-    "anime",
-    "danbooru",
-    "wd14",
-    "tagger",
     "multimodal",
     "nabiuhs",
     "persona",
@@ -66,9 +60,7 @@
     "lanzou",
     "cookie-import",
     "dpapi",
-    "provider-debug",
-    "jsonl",
-    "thinking-leak"
+    "deepseek-web"
   ],
   "engines": {
     "node": ">=22"

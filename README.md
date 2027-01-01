@@ -15,18 +15,18 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 | **firecrawl（网页抓取）** | [Firecrawl](https://firecrawl.dev) 官方 API | **本仓库 `server.mjs`** 走 HTTPS | 2（配 key 4） |
 | **download（下载引擎）** | 自研，Node 原生 http/https | **本仓库 `lib/download.mjs`** | 5 |
 | **yunx（网盘解析 + 下载）** | 自研（仿 YunX-Desktop） | **本仓库 `lib/yunx.mjs`** 解析 + 调 download 引擎 | 6 |
-| **vision（离线看图）** | RapidOCR + WD14 | **本仓库 `lib/vision/`** 走 Python 子进程 | 2 |
+| **vision（识图）** | DeepSeek 免费网页版 | **本仓库 `lib/dsvision.mjs`**，问完自动删会话 | 3 |
 | **nabiuhs（人格状态）** | 本仓库档案 + 扩展 | **本仓库 `lib/nabiuhs.mjs`** 管阶段与记忆；注入由扩展做 | 6 |
 | **rea（逆向工程）** | [rea-agents](https://github.com/morluto/rea) | Pi 直连 `rea mcp`（`install.mjs` 探测到才登记） | 288（`deferred`） |
 
-除了这 56 个 MCP 工具（外加 REA 那 288 个），仓库里还有六样不走 MCP 的东西：
+除了这 56 个 MCP 工具（外加 REA 那 288 个），仓库里还有五样不走 MCP 的东西：
 
 - **`pi-context-view` + `pi-md-render` 扩展包** —— 上下文占用可视化 + TUI 里渲染 Markdown / 代码 / 公式，装进 Pi 的 `packages`，见 [Pi 扩展包](#pi-扩展包pi-context-view--pi-md-render)
 - **`nabiuhs` 人格 + 破甲** —— `prompts/AGENTS.md` 档案装两条轨（`~/.pi/agent/AGENTS.md` 弱读 + `~/.pi/shezhi/agent.md` 强注入），`extension/nabiuhs.ts` 在 `before_agent_start` 里整段改写系统提示词，另一侧的 `nabiuhs_*` MCP 工具管关系阶段与记忆，见 [人格与破甲](#人格与破甲nabiuhs)
 - **`/bilibili` 扩展** —— 扫码登录用，原因见 [MCP 和扩展，各管什么](#mcp-和扩展各管什么)
 - **`cua-guard` 扩展** —— 桌面操作的确认闸，**默认关**，需要时一句话打开，见 [cua：把鼠标交出去之前](#cua把鼠标交出去之前)
 - **`/yunx` 扩展** —— 用系统默认浏览器打开网盘登录页，登录后自动导入本机浏览器 cookie，见 [Pi 扩展：/yunx 网盘入口](#pi-扩展yunx-网盘入口)
-- **`provider-debug` 扩展** —— provider 请求 / 原始 chunk / message 收尾都记 jsonl，收尾时顺手清掉泄漏的 thinking，见 [Pi 扩展：provider-debug](#pi-扩展provider-debug)
+- **`/dslogin` 扩展** —— 登录 DeepSeek 免费网页版（给识图用）：`/dslogin 手机号 密码 [agent]`
 
 ---
 
@@ -83,10 +83,9 @@ dsh-free-search/package.json
 [5/8] 补轻量依赖（缺失时补 B 站依赖）
 [5.9] 安装 REA（rea-agents），成功或失败都继续
 [6/8] 装 cua 依赖（koffi / jpeg-js），已经装过就跳过
-[7/8] 装 Pi 扩展：/bilibili + cua 安全闸 + nabiuhs（人格破甲强注入）+ /yunx（网盘入口）
+[7/8] 装 Pi 扩展：/bilibili + cua 安全闸 + nabiuhs（人格破甲强注入）+ /yunx（网盘入口）+ /dslogin（DeepSeek 登录）
 [8/8] 装 Pi 扩展包（pi-context-view + pi-md-render）与人格+破甲档案（双轨）
-[9/9] 最后安装 vision（OCR / WD14 模型），这是重型可选依赖
-[最终] REA、CUA 和 vision 都探测完成后，再统一写入 Pi MCP 配置
+[最终] REA、CUA 都探测完成后，再统一写入 Pi MCP 配置
 ```
 
 `[5.9]` 会尝试 `npm i -g rea-agents`；装不上会跳过，不影响其他工具。
@@ -112,7 +111,7 @@ cua 整块跳过，promptzh / download / vision / freesearch / bili 照常，重
 | Pi | 已安装 | `pi --version` |
 | DSH 插件 | 至少装了你要用的那几个 | 见下方"探测" |
 
-**promptzh / download / vision 零依赖**，不装 `npm install` 也能用（vision 另需 python 侧模型，见下）。只有 **cua** 需要两个包
+**promptzh / download / vision 零依赖**，不装 `npm install` 也能用（vision 走 DeepSeek 网页版，登录一次即可）。只有 **cua** 需要两个包
 （`koffi` 调 Win32、`jpeg-js` 编图），不装就只少那 11 个工具。
 
 ### 第 1 步：克隆
@@ -202,13 +201,13 @@ cp ./mcp.json ~/.pi/agent/mcp.json
 
 ### 第 3.5 步：装 Pi 扩展（可选，但人格注入要它）
 
-一次装五个：`/bilibili`（扫码登录）、`cua-guard`（桌面操作确认闸）、`nabiuhs`（人格 + 破甲强注入）、`/yunx`（网盘入口：打开登录页 + 导入 cookie）、`provider-debug`（provider 日志 + thinking 泄漏清洗）。
+一次装五个：`/bilibili`（扫码登录）、`cua-guard`（桌面操作确认闸）、`nabiuhs`（人格 + 破甲强注入）、`/yunx`（网盘入口：打开登录页 + 导入 cookie）、`/dslogin`（登录 DeepSeek 免费网页版，给识图用）。
 
 ```bash
 node install.mjs --to-extension
 ```
 
-装到 `~/.pi/agent/extensions/{pi-bili,cua-guard,nabiuhs,yunx,provider-debug}/`，Pi 里 `/reload` 生效。详见 [Pi 扩展](#pi-扩展bilibili-扫码登录)、[人格与破甲](#人格与破甲nabiuhs)、[Pi 扩展：/yunx 网盘入口](#pi-扩展yunx-网盘入口) 与 [Pi 扩展：provider-debug](#pi-扩展provider-debug)。
+装到 `~/.pi/agent/extensions/{pi-bili,cua-guard,nabiuhs,yunx,dslogin}/`，Pi 里 `/reload` 生效。详见 [Pi 扩展](#pi-扩展bilibili-扫码登录)、[人格与破甲](#人格与破甲nabiuhs) 与 [Pi 扩展：/yunx 网盘入口](#pi-扩展yunx-网盘入口)。
 
 ### 第 3.6 步：装界面扩展包与人格档案（可选）
 
@@ -329,46 +328,27 @@ REA（Reverse Engineer Anything）的官方 MCP server：`rea mcp`。`install.mj
 | `promptzh_export` | 按场景组合后写盘。`scene` = `full` / `coding` / `chat` / `minimal`，`out` 默认 `~/.pi/agent/promptzh.md`（注意：Pi 只自动读 `AGENTS.md`，想让它生效必须显式给 `out: "~/.pi/agent/AGENTS.md"`），`mode` = `overwrite` / `append` / `prompt` |
 | `promptzh_compose` | 只预览组合结果，不写盘 |
 
-### dsh-bridge — vision（2，离线）
+### dsh-bridge — vision（3，DeepSeek 网页版）
 
-给纯文本模型装眼睛。两个工具走完全不同的路子，装不上也不影响别的工具——调用时才告诉你缺什么、怎么装。
+给纯文本模型装眼睛：把图片交给 **DeepSeek 免费网页版**（chat.deepseek.com）的视觉模型看懂，拿到回答后**自动删掉那次网页会话**。
 
-| 工具 | 说明 | 峰值内存 | 单张耗时 |
-|---|---|---|---|
-| `see_image` | **读图里的字**（RapidOCR / PP-OCRv6）。屏幕截图、报错信息、文档、游戏提示。`json:true` 返回每行坐标+置信度，坐标系和 `cua_shot` 一致，能直接喂 `cua_click` | ~400 MB | 6~22 s |
-| `tag_image` | **认二次元人物图**（WD14 / Danbooru 9083 标签）。输出 booru 标签：角色名、发色瞳色、服装、姿态、场景、分级 | ~1.2 GB | ~3 s（另有 6 s 载入） |
+| 工具 | 说明 |
+|---|---|
+| `vision_ask` | 把本地图片（png/jpg/jpeg/webp/gif/bmp）发给 DeepSeek 网页版问内容。`image_path` 必填，`question` 可选（不传 = 描述图片内容）。每次新建一个会话 → 上传图片 → 询问 → 删除会话（成功失败都删） |
+| `vision_status` | 看本机 DeepSeek 网页版是否已登录（`~/.ds_web_token.json` 里的令牌有效吗） |
+| `vision_login` | 用手机号或邮箱 + 密码登录 DeepSeek 网页版，成功后令牌存到 `~/.ds_web_token.json`（只存令牌，不存密码） |
 
-**它们不是一回事，别混用：**
+**登录：**
 
-- `see_image` 对人物图、风景图输出**空**——它只认字，不懂画面。这是正常结果。
-- `tag_image` 对真人照片、风景、文字截图都不对口，它是判别式模型不是通用 VLM。
-- `tag_image` 对**原创角色（OC）只给特征标签、不给名字**。词表里那 2132 个角色是有版权的既有角色。对 OC 来说这反而正好——标签直接就是画图 prompt。
-- `see_image` 置信度低于 0.7 的结果多半是**图标被硬凑成字**（任务栏 WiFi 会认成「日」），当噪声处理。
+- Pi 里用扩展命令：`/dslogin <手机号或邮箱> <密码>` 直接登录
+- `/dslogin <手机号或邮箱> <密码> agent` 会把账号密码发给一个新会话，让那边的 agent 帮忙登录
+- 登录后 `vision_status` 会显示已登录；未登录时 `vision_ask` 会提示去登录
 
-**为什么不做成能说人话的 VLM：**
+**依赖与说明：**
 
-实测过 Qwen2-VL-2B（GGUF Q4 + Q8 视觉塔）在 4GB / 纯 CPU 上的表现：编码一张 5120×2880 的图要 **7 分 44 秒**，还没开始生成。这条路在这个内存档位上不成立。想要自然语言描述就走云端视觉 API，不占本地内存。
-
-**安装：**
-
-```bat
-node install.mjs --vision            :: 建 venv + 装 OCR 依赖 + 下 311MB 模型
-node install.mjs --vision --vision-no-model   :: 只要 OCR，跳过模型
-```
-
-`install.bat` 会把这一段放在所有轻量依赖、REA、CUA 和扩展之后，于 `[9/9]` 自动执行。
-依赖装在 `~/.pi/agent/vision-venv`，**不污染系统 python**；模型在 `~/.pi/agent/models/wd14`。
-
-装不上时可以用环境变量绕：
-
-```bat
-set PI_VISION_PYTHON=D:\some\python.exe   :: 指定现成解释器
-set WD14_DIR=D:\models\wd14               :: 换模型目录
-set WD14_MIRROR=https://huggingface.co/Smil...   :: 换模型镜像（默认 hf-mirror.com）
-set PIP_INDEX=https://pypi.org/simple       :: 换 pip 源（默认清华源，失败会自动回落官方源）
-```
-
-> 清华源对 `rapidocr` 会返回 `from versions: none`——install.mjs 里写了自动回落官方 PyPI，不用管。
+- 零 npm 依赖：Node 内置 `fetch` / `FormData` / `WebAssembly`
+- PoW（DeepSeekHashV1）用 `lib/sha3_wasm_bg.wasm` 本地求解；登录用设备指纹池 `lib/device-ids.json`
+- 旧版的离线识图（`see_image` RapidOCR + `tag_image` WD14）已整体移除，不再需要 Python venv 或本地模型
 
 ### dsh-bridge — cua（11，Windows only）
 
@@ -568,37 +548,24 @@ login_helper.py   扫码登录的 Python 帮手
 
 参数补全用 `getArgumentCompletions`：输入 `/yunx ` 会列出子命令 + 网盘 key，输入 `/yunx open ` 只列网盘 key。
 
-## Pi 扩展：provider-debug
+## Pi 扩展：/dslogin 登录 DeepSeek 网页版
 
-`provider-debug` 是排查 provider 行为的**旁路记录 + 收尾清洗**，命令在 `extension/provider-debug.ts`，装到 `~/.pi/agent/extensions/provider-debug/index.ts`。
+`/dslogin` 登录 DeepSeek 免费网页版（chat.deepseek.com），令牌存到 `~/.ds_web_token.json`，供识图工具 `vision_ask` 使用。
 
-日志：`~/.pi/agent/logs/provider-debug/<日期>-<sessionId>.jsonl`（`PI_PROVIDER_DEBUG_DIR` 可改目录），一行一条，全带 `ts` 与 `type`：
+| 命令 | 作用 |
+|---|---|
+| `/dslogin <手机号或邮箱> <密码>` | 直接调登录接口，成功后令牌写入 `~/.ds_web_token.json`（权限 600，只存令牌不存密码） |
+| `/dslogin <手机号或邮箱> <密码> agent` | 不直接登录，把账号密码发给一个新会话，让那边的 agent 用 `vision_login` 等工具帮忙登录 |
 
-| type | 钩子 | 记什么 |
-|---|---|---|
-| `payload` | `before_provider_request` | `model`、`max_tokens`、`max_completion_tokens`、`thinking`、`reasoning_effort`、messages 条数、messages 总字符数、payload 总字符数 |
-| `stream` | `provider_stream_event` | 每个原始 SSE chunk 的 `provider`/`api`/`model`/`data`（**默认关**，`/chunkbug on` 打开） |
-| `message` | `message_end` | message 摘要 + `stopReason` + `rawStopReason` + `usage` + text/thinking 各前 200 字 |
-| `clean` | `message_end`（第三个动作） | 清洗了哪块 text、前/后字数、命中的规则名 |
+```bash
+# 没有 agent 参数时：直接登录
+/dslogin 138xxxxxxxx 你的密码
 
-`before_provider_request` 只读不改 payload；`payload` / `message` / `clean` 三类**永远写**，只有 `stream` 受 `/chunkbug` 管。
-
-```
-/chunkbug on      # 开始记原始 chunk，状态栏显示 chunkbug:on
-/chunkbug off     # 停，状态栏清掉
-/chunkbug         # 无参数 = 翻转
+# 带 agent 参数：新建一个会话并把账号密码发过去让 agent 登录
+/dslogin 138xxxxxxxx 你的密码 agent
 ```
 
-开关只在内存里，`/reload` 或重启后回到 off。
-
-清洗只在 assistant 消息上做，返回清洗后的 message 替换原消息（Pi 按替换后的版本落会话）：
-
-- text 里的 `<thinking>...</thinking>` 整块剥掉；孤立的 `</thinking>` 之前的算泄漏，丢掉
-- text 与同一消息的 thinking 块重复（完全相等 / 前缀 / 后缀 / 整段被包含）→ 去掉重复部分；整块重复则丢该 text 块
-- 部分匹配（前缀/后缀/包含）要求 thinking ≥ 12 字、inline 匹配 ≥ 20 字，免得短句误伤；完全相等不限长度
-- 剥完为空的 text 块直接从 content 里删掉，不留空壳
-
-改动后 `/reload` 生效；日志目录不自动清，`rm ~/.pi/agent/logs/provider-debug/*.jsonl` 手动删。
+扩展源码在 `extension/dslogin.ts`，装到 `~/.pi/agent/extensions/dslogin/index.ts`（同目录带 `device-ids.json` 设备指纹池）。
 
 ## cua：把鼠标交出去之前
 
@@ -843,7 +810,6 @@ cua 是**两块拼起来**的最典型例子：光有 MCP，模型想点就点�
 node probe/selftest.mjs   # initialize + tools/list + 几个只读工具
 node probe/probe.mjs      # 只测 freesearch / bili 两个原生 server
 node test/yunx-probe.mjs  # /yunx 扩展 + lib/yunx.mjs 基础函数（零依赖，直接吃 .ts）
-node test/provider-debug-probe.mjs  # provider-debug 扩展：四类日志 + 清洗规则
 ```
 
 实测输出：
@@ -852,7 +818,7 @@ node test/provider-debug-probe.mjs  # provider-debug 扩展：四类日志 + 清
 dsh-bridge ready | promptzh=... | freesearch=... | bili=... | cua=... | firecrawl=nokey | firecrawl=2 | download=5 | yunx=10 pans, 2 resolvers
 serverInfo: {"name":"dsh-bridge","version":"1.12.0"}
 tools: 24
-  promptzh_read ... nabiuhs_status ... nabiuhs_remember ... firecrawl_scrape ... download_file ... yunx_download ... tag_image
+  promptzh_read ... nabiuhs_status ... nabiuhs_remember ... firecrawl_scrape ... download_file ... yunx_download ... vision_ask
 ```
 
 下载引擎单独验一下（不装 Pi 也能跑）：

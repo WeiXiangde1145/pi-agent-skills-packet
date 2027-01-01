@@ -17,7 +17,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, cpSyn
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import https from 'node:https'
 
 import { HOME, discoverAll } from './lib/discover.mjs'
 import { findReaServer } from './lib/discover.mjs'
@@ -34,14 +33,10 @@ const TO_EXT = argv.has('--to-extension') || argv.has('--to-ext')
 const TO_PACKAGES = argv.has('--to-packages') || argv.has('--to-pkg')
 // 把仓库 prompts/AGENTS.md 复制到 ~/.pi/agent/AGENTS.md
 const TO_AGENTS = argv.has('--to-agents') || argv.has('--to-agents-md')
-// 装 vision 依赖：python venv + rapidocr/onnxruntime + WD14 模型
-const TO_VISION = argv.has('--vision')
 // 装 REA 逆向工程：没装 rea-agents 就 npm i -g 一个，装完自动登记进 mcp.json
 const TO_REA = argv.has('--rea')
-// --vision 时跳过 311MB 模型下载（只想先把 OCR 跑起来的人用）
-const VISION_NO_MODEL = argv.has('--vision-no-model')
 // 只装扩展时别把探测和配置再打一遍 —— install.bat 已经打过一次了
-const ONLY_EXT = (TO_EXT || TO_PACKAGES || TO_AGENTS || TO_VISION) && !WRITE && !TO_PI && !TO_REA
+const ONLY_EXT = (TO_EXT || TO_PACKAGES || TO_AGENTS) && !WRITE && !TO_PI && !TO_REA
 /**
  * --ascii：让输出只含 ASCII。
  *
@@ -295,8 +290,8 @@ servers['dsh-bridge'] = {
   args: [path.join(TO_RUNTIME ? RUNTIME_DIR : HERE, 'server.mjs')],
   exposure: 'direct',
   description: desc(
-    'dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎 + yunx 网盘解析 + 离线看图（24 个基础工具；cua 可用时再 +11，firecrawl 配 key 再 +2）——人格与破甲由 nabiuhs 扩展强注入，不在这层',
-    'prompt-zh rules + cua desktop control + firecrawl web scraping + built-in download engine + yunx cloud-drive resolver + offline vision (OCR + WD14 anime tagger) (24 base tools; +11 when cua ready, +2 more with a firecrawl key) -- persona + breach layer are injected by the nabiuhs extension, not here'
+    'dsh-prompt-zh 中文规则 + cua 桌面操作 + firecrawl 网页抓取 + 内置下载引擎 + yunx 网盘解析 + DeepSeek 网页版识图（24 个基础工具；cua 可用时再 +11，firecrawl 配 key 再 +2）——人格与破甲由 nabiuhs 扩展强注入，不在这层',
+    'prompt-zh rules + cua desktop control + firecrawl web scraping + built-in download engine + yunx cloud-drive resolver + DeepSeek web vision (vision_ask / vision_status / vision_login, chat.deepseek.com) (24 base tools; +11 when cua ready, +2 more with a firecrawl key) -- persona + breach layer are injected by the nabiuhs extension, not here'
   ),
 }
 
@@ -324,19 +319,19 @@ if (!ONLY_EXT) {
   say(text)
 }
 
-if (!WRITE && !TO_EXT && !TO_PACKAGES && !TO_AGENTS && !TO_VISION && !TO_RUNTIME) {
+if (!WRITE && !TO_EXT && !TO_PACKAGES && !TO_AGENTS && !TO_RUNTIME) {
   say('加 --write 写入 ./mcp.json，再加 --to-pi 同时装到 ~/.pi/agent/mcp.json',
     'add --write to write ./mcp.json, add --to-pi to also install to ~/.pi/agent/mcp.json')
   say('加 --to-runtime 把运行副本复制到 ~/.pi/dsh-bridge（--to-pi 自动包含）',
     'add --to-runtime to copy the runtime into ~/.pi/dsh-bridge (implied by --to-pi)')
-  say('加 --to-extension 安装 /bilibili、cua-guard、nabiuhs、/yunx、provider-debug 五个扩展到 ~/.pi/agent/extensions/',
-    'add --to-extension to install /bilibili, cua-guard, nabiuhs, /yunx and provider-debug extensions')
+  say('加 --to-extension 安装 /bilibili、cua-guard、nabiuhs、/yunx、/dslogin 扩展到 ~/.pi/agent/extensions/',
+    'add --to-extension to install /bilibili, cua-guard, nabiuhs, /yunx and /dslogin extensions')
   say('加 --to-packages 把 pi-context-view / pi-md-render 装进 ~/.pi/agent/settings.json 的 packages',
     'add --to-packages to install pi-context-view / pi-md-render into settings.json packages')
   say('加 --to-agents 装人格+破甲档案：prompts/AGENTS.md → ~/.pi/agent/AGENTS.md（弱）与 ~/.pi/shezhi/agent.md（强注入源）',
     'add --to-agents to install the persona+breach profile: prompts/AGENTS.md -> ~/.pi/agent/AGENTS.md (weak) and ~/.pi/shezhi/agent.md (strong injection source)')
-  say('加 --vision 装 vision 依赖（python venv + OCR + WD14 模型，约 500MB）',
-    'add --vision to install vision deps (python venv + OCR + WD14 model, ~500MB)')
+  say('识图走 DeepSeek 免费网页版，不再装本地 OCR/模型；登录用 /dslogin <手机号> <密码> [agent]',
+    'vision uses DeepSeek free web chat (no local OCR/models); log in with /dslogin <mobile> <password> [agent]')
   say('加 --rea 装 REA 逆向工程（npm i -g rea-agents，自动登记进 mcp.json）',
     'add --rea to install REA reverse engineering (npm i -g rea-agents, auto-registered in mcp.json)')
   if (!found.rea?.server) {
@@ -538,33 +533,22 @@ if (TO_EXT) {
       '\n!! extension/yunx.ts not found, /yunx skipped.')
   }
 
-  // ── provider-debug：请求/流/收尾日志 + thinking 泄漏清洗 ───────────────
-  const pdSrc = path.join(HERE, 'extension', 'provider-debug.ts')
-  if (existsSync(pdSrc)) {
-    const pdDir = path.join(HOME, '.pi', 'agent', 'extensions', 'provider-debug')
-    mkdirSync(pdDir, { recursive: true })
-    const pdDest = path.join(pdDir, 'index.ts')
-    if (existsSync(pdDest)) copyFileSync(pdDest, pdDest + '.bak')
-    copyFileSync(pdSrc, pdDest)
-
-    // 旧版本是松放的 ~/.pi/agent/extensions/provider-debug.ts；不挪走会跟目录版双载
-    const loose = path.join(HOME, '.pi', 'agent', 'extensions', 'provider-debug.ts')
-    if (existsSync(loose)) {
-      copyFileSync(loose, loose + '.bak')
-      rmSync(loose, { force: true })
-      say(`  把旧的松散扩展备份为 ${loose}.bak（避免双份加载）`,
-        `  backed up loose extension to ${loose}.bak (prevents double loading)`)
-    }
-
-    say(`\n已安装 provider-debug 扩展到 ${pdDir}`, `\ninstalled provider-debug extension at ${pdDir}`)
-    say('  /chunkbug on|off    记录原始流 chunk（默认 off）', '  /chunkbug on|off    record raw stream chunks (default off)')
-    say('  日志：~/.pi/agent/logs/provider-debug/<日期>-<sessionId>.jsonl',
-      '  logs: ~/.pi/agent/logs/provider-debug/<date>-<sessionId>.jsonl')
-    say('  收尾时清洗 assistant 文本：重复 thinking 块 / <thinking> 标签泄漏',
-      '  cleans assistant text on message_end: duplicated thinking / <thinking> tag leaks')
+  // ── dslogin：/dslogin 登录 DeepSeek 免费网页版（识图用）─────────────────
+  const dsloginSrc = path.join(HERE, 'extension', 'dslogin.ts')
+  if (existsSync(dsloginSrc)) {
+    const dsDir = path.join(HOME, '.pi', 'agent', 'extensions', 'dslogin')
+    mkdirSync(dsDir, { recursive: true })
+    const dsDest = path.join(dsDir, 'index.ts')
+    if (existsSync(dsDest)) copyFileSync(dsDest, dsDest + '.bak')
+    copyFileSync(dsloginSrc, dsDest)
+    const devIds = path.join(HERE, 'lib', 'device-ids.json')
+    if (existsSync(devIds)) copyFileSync(devIds, path.join(dsDir, 'device-ids.json'))
+    say(`\n已安装 dslogin 扩展到 ${dsDir}`, `\ninstalled dslogin extension at ${dsDir}`)
+    say('  /dslogin <手机号> <密码> [agent]   登录 DeepSeek 网页版（识图用）',
+      '  /dslogin <mobile> <password> [agent]   log in to DeepSeek web (for vision)')
   } else {
-    say('\n⚠️ 没找到 extension/provider-debug.ts，provider-debug 跳过。',
-      '\n!! extension/provider-debug.ts not found, provider-debug skipped.')
+    say('\n⚠️ 没找到 extension/dslogin.ts，/dslogin 跳过。',
+      '\n!! extension/dslogin.ts not found, /dslogin skipped.')
   }
 }
 
@@ -607,148 +591,6 @@ if (TO_PACKAGES) {
   if (added.length) console.log(`  added: ${added.join(', ')}`)
   if (kept.length) console.log(`  kept: ${kept.join(', ')}`)
   say('  在 Pi 里跑 /reload，或重开 Pi 生效。', '  run /reload in Pi, or restart Pi.')
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// vision 依赖：python venv + rapidocr/onnxruntime + WD14 模型
-// ─────────────────────────────────────────────────────────────────────────────
-// see_image 要 rapidocr + onnxruntime + opencv + numpy；tag_image 额外要 311MB
-// 的 WD14 模型。都装在 venv 里，不污染系统 python。
-//
-// 为什么要单独一个 flag 而不是塞进主流程：
-//   这两样加起来约 500MB 磁盘 / 子进程峰值 1.2GB。不是所有人都想要。
-//   而没装也不影响其他 23 个工具 —— 调用时才告诉你缺什么。
-
-const VISION_VENV = path.join(HOME, '.pi', 'agent', 'vision-venv')
-const WD14_DIR = process.env.WD14_DIR || path.join(HOME, '.pi', 'agent', 'models', 'wd14')
-const WD14_BASE = process.env.WD14_MIRROR || 'https://hf-mirror.com/SmilingWolf/wd-v1-4-moat-tagger-v2/resolve/main'
-
-function findSystemPython() {
-  for (const exe of process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']) {
-    const args = exe === 'py' ? ['-3', '-c', 'import sys;print(sys.version_info[0])'] : ['-c', 'import sys;print(sys.version_info[0])']
-    const r = spawnSync(exe, args, { encoding: 'utf8', timeout: 30000, windowsHide: true })
-    if (r.status === 0 && (r.stdout || '').trim().startsWith('3')) return { exe, prefix: exe === 'py' ? ['-3'] : [] }
-  }
-  return null
-}
-
-function downloadTo(url, dest, label) {
-  return new Promise((resolve, reject) => {
-    const tmp = dest + '.part'
-    const follow = (u, hops) => {
-      if (hops > 8) return reject(new Error('redirect loop'))
-      https.get(u, { headers: { 'User-Agent': 'pi-agent-skills-packet' } }, (res) => {
-        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          res.resume()
-          return follow(res.headers.location, hops + 1)
-        }
-        if (res.statusCode !== 200) {
-          res.resume()
-          return reject(new Error(`HTTP ${res.statusCode}`))
-        }
-        const total = Number(res.headers['content-length'] || 0)
-        let got = 0
-        let last = Date.now()
-        const ws = createWriteStream(tmp)
-        res.on('data', (c) => {
-          got += c.length
-          if (Date.now() - last > 1000) {
-            last = Date.now()
-            const pct = total ? Math.round((got / total) * 100) : 0
-            process.stdout.write(`\r   ${label}  ${String(pct).padStart(3)}%  ${(got / 1048576).toFixed(0)}/${(total / 1048576).toFixed(0)} MB   `)
-          }
-        })
-        res.pipe(ws)
-        ws.on('finish', () => {
-          process.stdout.write(`\r   ${label}  100%  ${(got / 1048576).toFixed(0)} MB${' '.repeat(12)}\n`)
-          try { rmSync(dest, { force: true }); renameSync(tmp, dest); resolve() } catch (e) { reject(e) }
-        })
-        ws.on('error', reject)
-      }).on('error', reject)
-    }
-    follow(url, 0)
-  })
-}
-
-if (TO_VISION) {
-  say('\n=== vision (see_image / tag_image) ===', '\n=== vision (see_image / tag_image) ===')
-
-  const venvPy = process.platform === 'win32'
-    ? path.join(VISION_VENV, 'Scripts', 'python.exe')
-    : path.join(VISION_VENV, 'bin', 'python')
-
-  // 1) venv
-  if (!existsSync(venvPy)) {
-    const sys = findSystemPython()
-    if (!sys) {
-      say('  [!] 没找到 Python 3，跳过。装一个：https://www.python.org/downloads/',
-        '  [!] no Python 3 found, skipping. install one: https://www.python.org/downloads/')
-    } else {
-      say(`  建 venv：${VISION_VENV}`, `  creating venv: ${VISION_VENV}`)
-      mkdirSync(path.dirname(VISION_VENV), { recursive: true })
-      const r = spawnSync(sys.exe, [...sys.prefix, '-m', 'venv', VISION_VENV], { stdio: 'inherit', windowsHide: true })
-      if (r.status !== 0) say('  [!] venv 建失败', '  [!] venv creation failed')
-    }
-  } else {
-    say(`  venv 已存在：${VISION_VENV}`, `  venv exists: ${VISION_VENV}`)
-  }
-
-  // 2) pip
-  if (existsSync(venvPy)) {
-    say('  装 python 依赖（rapidocr / onnxruntime / opencv / numpy，约 250MB）...',
-      '  installing python deps (rapidocr / onnxruntime / opencv / numpy, ~250MB)...')
-    // 国内镜像快，但个别包会「from versions: none」（清华源对 rapidocr 就是这样）。
-    // 所以镜像装失败就自动回落官方源，不把用户卡死在一行报错上。
-    const mirrors = [process.env.PIP_INDEX || 'https://pypi.tuna.tsinghua.edu.cn/simple', 'https://pypi.org/simple']
-    let ok = false
-    for (const idx of mirrors) {
-      const r = spawnSync(venvPy, ['-m', 'pip', 'install', '--disable-pip-version-check', '-q',
-        '-i', idx, 'rapidocr', 'onnxruntime', 'opencv-python', 'numpy'], { stdio: 'inherit', windowsHide: true })
-      if (r.status === 0) { ok = true; break }
-      say(`  [!] 源装不通：${idx}，换下一个`, `  [!] index failed: ${idx}, trying next`)
-    }
-    if (!ok) {
-      say('  [!] pip 装失败。手动重试：', '  [!] pip install failed. retry manually:')
-      console.log(`      "${venvPy}" -m pip install rapidocr onnxruntime opencv-python numpy`)
-    } else {
-      say('  依赖装好了', '  deps installed')
-    }
-  }
-
-  // 3) WD14 模型
-  const modelFile = path.join(WD14_DIR, 'model.onnx')
-  const tagsFile = path.join(WD14_DIR, 'selected_tags.csv')
-  if (VISION_NO_MODEL) {
-    say('  跳过模型下载（--vision-no-model）：只有 see_image 能用',
-      '  skipped model download (--vision-no-model): only see_image will work')
-  } else if (existsSync(modelFile) && existsSync(tagsFile)) {
-    say(`  WD14 模型已存在：${WD14_DIR}`, `  WD14 model exists: ${WD14_DIR}`)
-  } else {
-    say(`  下 WD14 模型（311MB + 248KB）→ ${WD14_DIR}`, `  downloading WD14 model (311MB + 248KB) -> ${WD14_DIR}`)
-    mkdirSync(WD14_DIR, { recursive: true })
-    try {
-      await downloadTo(`${WD14_BASE}/model.onnx`, modelFile, 'model.onnx')
-      await downloadTo(`${WD14_BASE}/selected_tags.csv`, tagsFile, 'selected_tags.csv')
-      say('  模型下好了', '  model ready')
-    } catch (e) {
-      say(`  [!] 模型下载失败：${e?.message ?? e}`, `  [!] model download failed: ${e?.message ?? e}`)
-      say(`  手动下这两个文件到 ${WD14_DIR}：`, `  fetch these two into ${WD14_DIR} manually:`)
-      console.log(`      ${WD14_BASE}/model.onnx`)
-      console.log(`      ${WD14_BASE}/selected_tags.csv`)
-      say('  或者换镜像：set WD14_MIRROR=https://huggingface.co/SmilingWolf/wd-v1-4-moat-tagger-v2/resolve/main',
-        '  or set another mirror: set WD14_MIRROR=https://huggingface.co/SmilingWolf/wd-v1-4-moat-tagger-v2/resolve/main')
-    }
-  }
-
-  // 4) 自检
-  const { describeVision } = await import('./lib/vision.mjs')
-  const v = describeVision()
-  say(`\n  python : ${v.python || '未找到'}`, `\n  python : ${v.python || 'not found'}`)
-  say(`  venv   : ${v.venv}`, `  venv   : ${v.venv}`)
-  say(`  模型   : ${v.hasModel ? v.modelDir : '缺失'}`, `  model  : ${v.hasModel ? v.modelDir : 'missing'}`)
-  say(`\n  see_image: ${v.python ? '可用' : '不可用'}    tag_image: ${v.python && v.hasModel ? '可用' : '不可用'}`,
-    `\n  see_image: ${v.python ? 'ready' : 'not ready'}    tag_image: ${v.python && v.hasModel ? 'ready' : 'not ready'}`)
-  say('  改完重启 Pi，或 /reload。', '  restart Pi or /reload when done.')
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

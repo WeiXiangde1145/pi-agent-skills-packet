@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * dsh-bridge —— 把 DSH 侧的 dsh-prompt-zh 中文规则、桌面操作、网页抓取、内置下载
- * 与离线看图，以 stdio MCP server 的形式暴露给 Pi。
+ * 与 DeepSeek 网页版识图，以 stdio MCP server 的形式暴露给 Pi。
  *
  * 人格与破甲不在这里：
  *   那是「系统提示词」的活。MCP 只能给模型递工具，改不了客户端的提示词，所以
@@ -24,10 +24,10 @@ import { loadCua, createCuaTools } from './lib/cua.mjs'
 import { createFirecrawlTools, describeFirecrawl } from './lib/firecrawl.mjs'
 import { createDownloadTools, describeDownload, DEFAULT_DIR, taskList } from './lib/download.mjs'
 import { createYunxTools, describeYunx } from './lib/yunx.mjs'
-import { createVisionTools } from './lib/vision.mjs'
+import { createDsVisionTools } from './lib/dsvision.mjs'
 import { createNabiuhsTools } from './lib/nabiuhs.mjs'
 
-const SERVER_INFO = { name: 'dsh-bridge', version: '1.13.0' }
+const SERVER_INFO = { name: 'dsh-bridge', version: '1.14.0' }
 const PROTOCOL_VERSION = '2024-11-05'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -198,13 +198,13 @@ for (const t of createYunxTools()) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// vision（读字 / 看二次元图）
-//   两个工具都是 python 子进程：see_image 走 RapidOCR，tag_image 走 WD14。
+// vision（DeepSeek 网页版识图）
+//   vision_ask / vision_status / vision_login：把图交给 chat.deepseek.com 的视觉模型问，问完自动删会话。
 //   依赖没装时不报错也不隐藏 —— 工具照常出现在 tools/list 里，
 //   调用时才告诉你缺什么、怎么装。这比让模型「发现不了这个能力」好。
 // ─────────────────────────────────────────────────────────────────────────────
 
-for (const t of createVisionTools()) {
+for (const t of createDsVisionTools()) {
   TOOLS.push({
     name: t.name,
     description: t.description,

@@ -268,7 +268,6 @@ REM 它内部会分别装 /bilibili（需要 login_helper.py 配套）、cua-guard、nabiuhs 和
 if exist "%REPO%\extension\bilibili.ts" goto :do_ext
 if exist "%REPO%\extension\cua-guard.ts" goto :do_ext
 if exist "%REPO%\extension\nabiuhs.ts" goto :do_ext
-if exist "%REPO%\extension\provider-debug.ts" goto :do_ext
 echo         跳过（仓库里没有扩展文件）
 goto :ext_done
 
@@ -288,26 +287,9 @@ if errorlevel 1 (
 )
 
 
-REM --- 9. vision (see_image / tag_image，最后安装重型依赖) ----------------------------------
-REM
-REM  see_image  = OCR, reads text out of screenshots / docs / error boxes
-REM  tag_image  = WD14 tagger, recognises anime / 2D character features
-REM
-REM  Installs a private python venv (~250MB) plus the 311MB WD14 model.
-REM  Skipped silently if Python 3 is missing -- the other 23 tools still work,
-REM  and see_image / tag_image will say what is missing when called.
-echo.
-echo   [9/9] vision deps (OCR + WD14 tagger, ~500MB, may take a few minutes)
-node "%REPO%\install.mjs" --vision --ascii
-if errorlevel 1 (
-    echo         [X] vision install failed -- see_image / tag_image unavailable
-    echo             retry: node install.mjs --vision
-)
-
-
 REM --- 最终：注册 MCP 配置（REA 已安装完成） -----------------------------
 echo.
-echo   [最终] 注册 MCP 配置（REA / CUA / vision 已完成探测）
+echo   [最终] 注册 MCP 配置（REA / CUA 已完成探测）
 node "%REPO%\install.mjs" --write --to-pi --ascii
 if errorlevel 1 (
     echo.
@@ -380,21 +362,18 @@ echo.
 echo      提示词里已经写死：下载一律先用 download_file，
 echo      除非它自己报错，才退回 curl。
 echo.
-echo    ◎ 看图（vision，本机离线）
+echo    ◎ 识图（DeepSeek 网页版）
 echo.
-echo      装好了 2 个不吃内存的眼睛：
-echo         see_image   读图里的字（OCR，屏幕截图/报错/文档）
-echo         tag_image   认二次元人物图（Danbooru 标签，可当画图 prompt）
+echo      模型没识图能力时，把图交给已登录的 DeepSeek 免费网页版（chat.deepseek.com）看：
+echo         vision_ask      发图问内容（问完自动删掉那次网页会话）
+echo         vision_status   看本机是否已登录
+echo         vision_login    手机号/邮箱 + 密码登录（令牌存 ~/.ds_web_token.json）
 echo.
-echo      see_image 峰值约 400MB、单张 10 秒上下；
-echo      tag_image 峰值约 1.2GB、单张 3 秒（跑之前最好把浏览器关了）。
+echo      登录：在 Pi 里输入  /dslogin 手机号 密码
+echo            加 agent 参数：/dslogin 手机号 密码 agent
+echo            会把账号密码发给新会话，让 agent 帮忙登录。
 echo.
-echo      tag_image 对原创角色只给特征标签不给名字，这是正常的。
-echo      see_image 只认字，人物图/风景图对它输出为空。
-echo.
-echo      依赖装在 %USERPROFILE%\.pi\agent\vision-venv，
-echo      不动系统 python；模型在 %USERPROFILE%\.pi\agent\models\wd14。
-echo      不想装：删掉 install.bat 里 [9/9] 那段，其余工具照常。
+echo      不再需要本地 OCR/WD14 模型（旧版离线识图已移除）。
 echo.
 echo    ● 网页抓取（firecrawl）
 echo.
