@@ -19,13 +19,14 @@ Pi 是终端里的 AI Agent，插件体系是自家的 TypeScript 工厂模块�
 | **nabiuhs（人格状态）** | 本仓库档案 + 扩展 | **本仓库 `lib/nabiuhs.mjs`** 管阶段与记忆；注入由扩展做 | 6 |
 | **rea（逆向工程）** | [rea-agents](https://github.com/morluto/rea) | Pi 直连 `rea mcp`（`install.mjs` 探测到才登记） | 288（`deferred`） |
 
-除了这 56 个 MCP 工具（外加 REA 那 288 个），仓库里还有五样不走 MCP 的东西：
+除了这 56 个 MCP 工具（外加 REA 那 288 个），仓库里还有六样不走 MCP 的东西：
 
 - **`pi-context-view` + `pi-md-render` 扩展包** —— 上下文占用可视化 + TUI 里渲染 Markdown / 代码 / 公式，装进 Pi 的 `packages`，见 [Pi 扩展包](#pi-扩展包pi-context-view--pi-md-render)
 - **`nabiuhs` 人格 + 破甲** —— `prompts/AGENTS.md` 档案装两条轨（`~/.pi/agent/AGENTS.md` 弱读 + `~/.pi/shezhi/agent.md` 强注入），`extension/nabiuhs.ts` 在 `before_agent_start` 里整段改写系统提示词，另一侧的 `nabiuhs_*` MCP 工具管关系阶段与记忆，见 [人格与破甲](#人格与破甲nabiuhs)
 - **`/bilibili` 扩展** —— 扫码登录用，原因见 [MCP 和扩展，各管什么](#mcp-和扩展各管什么)
 - **`cua-guard` 扩展** —— 桌面操作的确认闸，**默认关**，需要时一句话打开，见 [cua：把鼠标交出去之前](#cua把鼠标交出去之前)
 - **`/yunx` 扩展** —— 用系统默认浏览器打开网盘登录页，登录后自动导入本机浏览器 cookie，见 [Pi 扩展：/yunx 网盘入口](#pi-扩展yunx-网盘入口)
+- **`provider-debug` 扩展** —— provider 请求 / 原始 chunk / message 收尾都记 jsonl，收尾时顺手清掉泄漏的 thinking，见 [Pi 扩展：provider-debug](#pi-扩展provider-debug)
 
 ---
 
@@ -201,13 +202,13 @@ cp ./mcp.json ~/.pi/agent/mcp.json
 
 ### 第 3.5 步：装 Pi 扩展（可选，但人格注入要它）
 
-一次装四个：`/bilibili`（扫码登录）、`cua-guard`（桌面操作确认闸）、`nabiuhs`（人格 + 破甲强注入）、`/yunx`（网盘入口：打开登录页 + 导入 cookie）。
+一次装五个：`/bilibili`（扫码登录）、`cua-guard`（桌面操作确认闸）、`nabiuhs`（人格 + 破甲强注入）、`/yunx`（网盘入口：打开登录页 + 导入 cookie）、`provider-debug`（provider 日志 + thinking 泄漏清洗）。
 
 ```bash
 node install.mjs --to-extension
 ```
 
-装到 `~/.pi/agent/extensions/{pi-bili,cua-guard,nabiuhs,yunx}/`，Pi 里 `/reload` 生效。详见 [Pi 扩展](#pi-扩展bilibili-扫码登录)、[人格与破甲](#人格与破甲nabiuhs) 与 [Pi 扩展：/yunx 网盘入口](#pi-扩展yunx-网盘入口)。
+装到 `~/.pi/agent/extensions/{pi-bili,cua-guard,nabiuhs,yunx,provider-debug}/`，Pi 里 `/reload` 生效。详见 [Pi 扩展](#pi-扩展bilibili-扫码登录)、[人格与破甲](#人格与破甲nabiuhs)、[Pi 扩展：/yunx 网盘入口](#pi-扩展yunx-网盘入口) 与 [Pi 扩展：provider-debug](#pi-扩展provider-debug)。
 
 ### 第 3.6 步：装界面扩展包与人格档案（可选）
 
@@ -567,6 +568,38 @@ login_helper.py   扫码登录的 Python 帮手
 
 参数补全用 `getArgumentCompletions`：输入 `/yunx ` 会列出子命令 + 网盘 key，输入 `/yunx open ` 只列网盘 key。
 
+## Pi 扩展：provider-debug
+
+`provider-debug` 是排查 provider 行为的**旁路记录 + 收尾清洗**，命令在 `extension/provider-debug.ts`，装到 `~/.pi/agent/extensions/provider-debug/index.ts`。
+
+日志：`~/.pi/agent/logs/provider-debug/<日期>-<sessionId>.jsonl`（`PI_PROVIDER_DEBUG_DIR` 可改目录），一行一条，全带 `ts` 与 `type`：
+
+| type | 钩子 | 记什么 |
+|---|---|---|
+| `payload` | `before_provider_request` | `model`、`max_tokens`、`max_completion_tokens`、`thinking`、`reasoning_effort`、messages 条数、messages 总字符数、payload 总字符数 |
+| `stream` | `provider_stream_event` | 每个原始 SSE chunk 的 `provider`/`api`/`model`/`data`（**默认关**，`/chunkbug on` 打开） |
+| `message` | `message_end` | message 摘要 + `stopReason` + `rawStopReason` + `usage` + text/thinking 各前 200 字 |
+| `clean` | `message_end`（第三个动作） | 清洗了哪块 text、前/后字数、命中的规则名 |
+
+`before_provider_request` 只读不改 payload；`payload` / `message` / `clean` 三类**永远写**，只有 `stream` 受 `/chunkbug` 管。
+
+```
+/chunkbug on      # 开始记原始 chunk，状态栏显示 chunkbug:on
+/chunkbug off     # 停，状态栏清掉
+/chunkbug         # 无参数 = 翻转
+```
+
+开关只在内存里，`/reload` 或重启后回到 off。
+
+清洗只在 assistant 消息上做，返回清洗后的 message 替换原消息（Pi 按替换后的版本落会话）：
+
+- text 里的 `<thinking>...</thinking>` 整块剥掉；孤立的 `</thinking>` 之前的算泄漏，丢掉
+- text 与同一消息的 thinking 块重复（完全相等 / 前缀 / 后缀 / 整段被包含）→ 去掉重复部分；整块重复则丢该 text 块
+- 部分匹配（前缀/后缀/包含）要求 thinking ≥ 12 字、inline 匹配 ≥ 20 字，免得短句误伤；完全相等不限长度
+- 剥完为空的 text 块直接从 content 里删掉，不留空壳
+
+改动后 `/reload` 生效；日志目录不自动清，`rm ~/.pi/agent/logs/provider-debug/*.jsonl` 手动删。
+
 ## cua：把鼠标交出去之前
 
 这是本仓库唯一一块**能真的动你的电脑**的能力：截屏、点鼠标、拖窗口、敲键盘。坐标是模型给的，它照做，不判断该不该点。
@@ -810,6 +843,7 @@ cua 是**两块拼起来**的最典型例子：光有 MCP，模型想点就点�
 node probe/selftest.mjs   # initialize + tools/list + 几个只读工具
 node probe/probe.mjs      # 只测 freesearch / bili 两个原生 server
 node test/yunx-probe.mjs  # /yunx 扩展 + lib/yunx.mjs 基础函数（零依赖，直接吃 .ts）
+node test/provider-debug-probe.mjs  # provider-debug 扩展：四类日志 + 清洗规则
 ```
 
 实测输出：

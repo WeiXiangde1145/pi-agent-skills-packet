@@ -71,9 +71,11 @@ const { existsSync, readFileSync } = await import('node:fs')
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 const profile = root + 'prompts/AGENTS.md'
 const ext = root + 'extension/nabiuhs.ts'
+const pdExt = root + 'extension/provider-debug.ts'
 console.log('\n──────── 人格 + 破甲资产 ────────')
 console.log('prompts/AGENTS.md     ' + (existsSync(profile) ? 'ok' : 'MISSING'))
 console.log('extension/nabiuhs.ts  ' + (existsSync(ext) ? 'ok' : 'MISSING'))
+console.log('extension/provider-debug.ts  ' + (existsSync(pdExt) ? 'ok' : 'MISSING'))
 if (existsSync(profile)) {
   const text = readFileSync(profile, 'utf8')
   const checks = [

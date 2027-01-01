@@ -329,8 +329,8 @@ if (!WRITE && !TO_EXT && !TO_PACKAGES && !TO_AGENTS && !TO_VISION && !TO_RUNTIME
     'add --write to write ./mcp.json, add --to-pi to also install to ~/.pi/agent/mcp.json')
   say('加 --to-runtime 把运行副本复制到 ~/.pi/dsh-bridge（--to-pi 自动包含）',
     'add --to-runtime to copy the runtime into ~/.pi/dsh-bridge (implied by --to-pi)')
-  say('加 --to-extension 安装 /bilibili、cua-guard、nabiuhs、/yunx 四个扩展到 ~/.pi/agent/extensions/',
-    'add --to-extension to install /bilibili, cua-guard, nabiuhs and /yunx extensions')
+  say('加 --to-extension 安装 /bilibili、cua-guard、nabiuhs、/yunx、provider-debug 五个扩展到 ~/.pi/agent/extensions/',
+    'add --to-extension to install /bilibili, cua-guard, nabiuhs, /yunx and provider-debug extensions')
   say('加 --to-packages 把 pi-context-view / pi-md-render 装进 ~/.pi/agent/settings.json 的 packages',
     'add --to-packages to install pi-context-view / pi-md-render into settings.json packages')
   say('加 --to-agents 装人格+破甲档案：prompts/AGENTS.md → ~/.pi/agent/AGENTS.md（弱）与 ~/.pi/shezhi/agent.md（强注入源）',
@@ -536,6 +536,35 @@ if (TO_EXT) {
   } else {
     say('\n⚠️ 没找到 extension/yunx.ts，/yunx 跳过。',
       '\n!! extension/yunx.ts not found, /yunx skipped.')
+  }
+
+  // ── provider-debug：请求/流/收尾日志 + thinking 泄漏清洗 ───────────────
+  const pdSrc = path.join(HERE, 'extension', 'provider-debug.ts')
+  if (existsSync(pdSrc)) {
+    const pdDir = path.join(HOME, '.pi', 'agent', 'extensions', 'provider-debug')
+    mkdirSync(pdDir, { recursive: true })
+    const pdDest = path.join(pdDir, 'index.ts')
+    if (existsSync(pdDest)) copyFileSync(pdDest, pdDest + '.bak')
+    copyFileSync(pdSrc, pdDest)
+
+    // 旧版本是松放的 ~/.pi/agent/extensions/provider-debug.ts；不挪走会跟目录版双载
+    const loose = path.join(HOME, '.pi', 'agent', 'extensions', 'provider-debug.ts')
+    if (existsSync(loose)) {
+      copyFileSync(loose, loose + '.bak')
+      rmSync(loose, { force: true })
+      say(`  把旧的松散扩展备份为 ${loose}.bak（避免双份加载）`,
+        `  backed up loose extension to ${loose}.bak (prevents double loading)`)
+    }
+
+    say(`\n已安装 provider-debug 扩展到 ${pdDir}`, `\ninstalled provider-debug extension at ${pdDir}`)
+    say('  /chunkbug on|off    记录原始流 chunk（默认 off）', '  /chunkbug on|off    record raw stream chunks (default off)')
+    say('  日志：~/.pi/agent/logs/provider-debug/<日期>-<sessionId>.jsonl',
+      '  logs: ~/.pi/agent/logs/provider-debug/<date>-<sessionId>.jsonl')
+    say('  收尾时清洗 assistant 文本：重复 thinking 块 / <thinking> 标签泄漏',
+      '  cleans assistant text on message_end: duplicated thinking / <thinking> tag leaks')
+  } else {
+    say('\n⚠️ 没找到 extension/provider-debug.ts，provider-debug 跳过。',
+      '\n!! extension/provider-debug.ts not found, provider-debug skipped.')
   }
 }
 

@@ -268,6 +268,7 @@ REM 它内部会分别装 /bilibili（需要 login_helper.py 配套）、cua-guard、nabiuhs 和
 if exist "%REPO%\extension\bilibili.ts" goto :do_ext
 if exist "%REPO%\extension\cua-guard.ts" goto :do_ext
 if exist "%REPO%\extension\nabiuhs.ts" goto :do_ext
+if exist "%REPO%\extension\provider-debug.ts" goto :do_ext
 echo         跳过（仓库里没有扩展文件）
 goto :ext_done
 
